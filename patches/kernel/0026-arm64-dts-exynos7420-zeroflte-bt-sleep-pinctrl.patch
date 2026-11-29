@@ -1,0 +1,75 @@
+From: Angger <153157111+eiarf@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: exynos7420-zeroflte: retain BCM4358 BT power & UART pins in sleep
+
+Without samsung,pin-con-pdn, Exynos7420 defaults BT_REG_ON (gpf4-1) and
+BT_UART (gpz1-0..3) to OUT0 in deep sleep, powering down BCM4358 and
+wiping its loaded BCM4358A3.hcd RAM patch and 921600 baudrate config.
+On resume, hci_bcm skips setup because HCI_QUIRK_NON_PERSISTENT_SETUP is
+not set, leaving BT HCI commands timing out on RESET(0x0c03).
+
+Match cfg_wlanen/gnss_ctrl with EXYNOS_PIN_PDN_PREV on bt_en_pin (gpf4-1)
+and bt_wake_pin (gpr3-4), and configure proper RX/CTS input & TX/RTS
+output sleep states on pinctrl_aud (gpz1-0..3).
+
+---
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+@@ -1453,10 +1453,25 @@
+ };
+ 
+ &pinctrl_aud {
++	/*
++	 * BT UART4 sleep states: without PDN settings, PAD_RETENTION_AUD drives
++	 * all four gpz1 pins LOW during deep sleep, fighting BCM4358 TXD/RTS
++	 * and asserting UART BREAK on TXD while BT_REG_ON stays high.
++	 */
+ 	bt_uart_bus: bt-uart-bus-pins {
+-		samsung,pins = "gpz1-0", "gpz1-1", "gpz1-2", "gpz1-3";
++		samsung,pins = "gpz1-0", "gpz1-2";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_INPUT>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_UP>;
++	};
++
++	bt_uart_out: bt-uart-out-pins {
++		samsung,pins = "gpz1-1", "gpz1-3";
+ 		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
+ 		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_OUT1>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+ 	};
+ 
+ 	i2s0_bus: i2s0-bus-pins {
+@@ -1502,10 +1517,13 @@
+ 		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+ 	};
+ 
++	/* Keep BT_REG_ON level in sleep so BCM4358 retains RAM patch & baudrate */
+ 	bt_en_pin: bt-en-pins {
+ 		samsung,pins = "gpf4-1";
+ 		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+ 		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+ 	};
+ 
+ 	/* The PCIe pins keep their state through sleep, as on the stock kernel */
+@@ -1595,6 +1613,8 @@
+ 		samsung,pins = "gpr3-4";
+ 		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+ 		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+ 	};
+ 
+ 	/*
+@@ -1676,7 +1696,7 @@
+  */
+ &serial_4 {
+ 	pinctrl-names = "default";
+-	pinctrl-0 = <&bt_uart_bus>;
++	pinctrl-0 = <&bt_uart_bus &bt_uart_out>;
+ 	status = "okay";
+ 
+ 	bluetooth {

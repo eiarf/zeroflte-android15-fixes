@@ -1,30 +1,28 @@
 # CHECKPOINT — zeroflte (RisingOS 9 / Android 17)
 
-> **Panduan Singkat:** Dokumen ini mencatat riwayat iterasi perbaikan kernel `Linux 6.6.144-4k`, Camera HAL (`SoftISP` + `ak7345` VCM), `gpsd`/sensor shim, manajemen termal/performa (`ASV0/ASV2 UV` + `powerhint`), proteksi SLUB `kmalloc-16`, dan build full ROM untuk **Samsung Galaxy S6 Flat (`SM-G920F` / `zeroflte`)**. Setiap iterasi (`v0` → `v11`) diuji langsung di unit perangkat fisik (`SM-G920F`, ADB serial `06157df6085a9c3c`).
+> **Panduan Singkat:** Dokumen tunggal terpadu ini mencatat seluruh riwayat perbaikan **kernel `Linux 6.6.144-4k` (`0001..0026`)**, **Camera HAL (`SoftISP` + `ak7345` VCM)**, **Video Codec (`s5p-mfc` v9 + `v4l2_codec2` + VP9 SW routing)**, **Bluetooth (`BCM4358A3` sleep pinctrl `0026`)**, **fingerprint `vfs7xxx`**, **`gpsd`/sensor shim**, **manajemen termal/daya/deep-sleep (`init.power.rc` + `ASV0`)**, dan **build & verifikasi Full ROM** untuk **Samsung Galaxy S6 Flat (`SM-G920F` / `zeroflte`)**. Setiap iterasi diuji langsung di perangkat fisik (`SM-G920F`, ADB serial `06157df6085a9c3c`).
 
-- **Tanggal/Waktu:** 2026-11-28 22:45 WIB (**FINAL BUILD `261128-1521` (`v14-rock-solid-0024` / `0001..0024` + 20-Min Pre-Deep Sleep & Screen-Off Throttling + `eiarf/SM_G92X` Manifest) BUILT CLEANLY, FLASHED & VERIFIED ON DEVICE**)
-- **Refinement Aktif/Terbaru (`0001..0024`):** Seluruh fondasi `0001..0019` + **`0020`** (`s3c2410_wdt` `.complete()` pada resume agar watchdog 15s tidak menembak saat `watchdogd` masih frozen), **`0021`** (`ufs-exynos` `HS-G2` cap + `PA_TActivate=6` `600us` post-link + L2 timers `PA_PWRMODEUSERDATA0..2`/`UNIPRO_DME_PWR_REQ_*` + menjaga `rx_adv_fine_gran_*` & `dev_hw_reset` bawaan agar `DME_LINK_STARTUP` lolos di `KLUBG4G1BD` + `phy-samsung-ufs` state machine `CFG_PRE_PWR_HS`), **`0022`** (fix permanen UAF `kmalloc-16` di `ssp_iio.c` via buffer `devm_kzalloc` seumur device + `bcm4773/ssi.c` `disable_irq` saat suspend agar bebas `-108` `-ESHUTDOWN` + lepas overhead `slub_debug=FZP,kmalloc-16` sambil tetap menjaga `dsh_autorecovery=150`), **`0023`** (`brcmfmac/pcie.c` polling `D3_ACK` 50ms WAR missing MSI + urutan `D0_INFORM_IN_USE` sebelum D3 sesuai `dhd_pcie.c` tanpa `brcmf_fw_crashed` saat frozen), **`0024`** (restorasi voltase aman `ASV0 v15` untuk GPU Mali-T760 `762.5..893.75mV` & Cortex-A53 `768.75..1162.5mV`) + **`init.power.rc`** (screen-off cap `800 MHz` CPU / `266 MHz` GPU + wakelock `zeroflte_pre_deep` **20 menit** sebelum masuk `deep` sleep) + **`manifests/zeroflte_rising17.xml`** (menyertakan `eiarf/SM_G92X`) + **`ueventd.rc` & `sepolicy` (`init.te`, `gpsd.te`, `init_postboot_sh.te`)**
-- **Full ROM Build Terbaru (`user` + GMS):** `RisingOS-9-261128-1521-CORE-COMMUNITY-zeroflte-ota.zip` (`1,599,960,858` bytes, SHA-256: `2b2fac247a400734a9c484f25758e73bbd59ffac56ea8decf11367798dc51f0a`) — **Ter-flash & terverifikasi di HP (`06157df6085a9c3c`), menggantikan `261128-1417` sebagai GitHub Release `Latest`**
-- **Boot & Recovery Image (`261128-1521`):** `boot.img` (`26,130,448` bytes, SHA-256: `fc9d24db5f834cd5628a133ac66144eb5464f34a2c979f1aaa7ad31e00cb96f0`, kernel `0001..0024` `#6`) | `recovery.img` (`35,133,456` bytes, SHA-256: `039caae2cac45fc1d7a01857e1ba6f8ddce16676294daa99c58a7d99e7cdb581`)
-- **Kernel:** `Linux version 6.6.144-4k-gbfc9ce877041-dirty (eiarf@ServerHive) ... #6 SMP PREEMPT Sat Nov 28 15:00:01 UTC 2026` (SukiSU-Nova v4.1.0, `prebuilt/Image` SHA-256: `740c76ddbff7c9f588a2f72722f559a92fafbcbac1c35c48b819098bda54ac72`, `dt.img` SHA-256: `5162008a9eff2486936a2eb60101d524b7416cac27009c190320d280af79ea3a`) | **SELinux:** Permissive
-- **Batas Partisi:** `/system` <= `3124019200` bytes (`2979.3 MiB / 2979.3 MiB max` verified) | `boot` <= `29360128` bytes (`28.0 MiB`) | `recovery` <= `35651584` bytes (`34.0 MiB`)
+- **Tanggal/Waktu:** 2026-11-30 00:15 WIB (**UNIFIED KERNEL + ROM CHECKPOINT — `v15-vanilla-bt-0026` / Build `261129-1607` FLASHED & CHECKLIST-AUDITED ON `06157df6085a9c3c`**)
+- **Refinement Aktif/Terbaru (`0001..0026`):** Seluruh fondasi `0001..0024` + **`0025`** (`gpu_opp_table` min `800 mV` anti-fault `INSTR_INVALID_ENC`, `panfrost_drv.c` active/madv BO guard, `panfrost_gem_shrinker.c` `seeks = DEFAULT_SEEKS * 4`, & `s5p_mfc` penanganan error `0x22`/`0x69` non-fatal + pembersihan `MFCINST_ERROR` saat `stop_streaming`), **`0026`** (**Bluetooth deep-sleep pinctrl fix** di `exynos7420-zeroflte.dts`: `EXYNOS_PIN_PDN_PREV` pada `bt_en_pin` `gpf4-1` dan `bt_wake_pin` `gpr3-4`, plus pemisahan `&pinctrl_aud` UART4 `gpz1-0,2` `PDN_INPUT` `PULL_UP` dan `gpz1-1,3` `PDN_OUT1` `PULL_NONE`), **`0001-drop-abandoned-work-on-flush-race.patch`** (`v4l2_codec2` flush/keyframe gate), **`0002-timestats-silence-renderengine-max-size-logspam.patch`**, **VP9 -> `c2.android.vp9.decoder`** (`ro.vendor.v4l2_codec2.decoder.supported.vp9=false` + hapus VP9 dari `media_codecs_c2.xml`), **`WITH_GMS=false` (Vanilla + `LineageSetupWizard` + AOSP WebView `158.0.8127.92` + `204` `/product/fonts`)**, dan **`prebuilt/{Image,dt.img,modules/*.ko}`** (`151` `.ko` parity-verified).
+- **Full ROM Build Terbaru (`user`, Vanilla):** `RisingOS-9-261129-1607-VANILLA-COMMUNITY-zeroflte-ota.zip` (`1,455,347,159` bytes, SHA-256: `db1695587fae7e0bdfbeca121a787ad22b8464f7b40de6d38fdad816a7e7fbf4`) — **Ter-flash (dirty flash OTA via TWRP `RC=0` over `0820`) & teraudit di `06157df6085a9c3c`**. *(Rilis GitHub `Latest` sebelumnya dengan GMS tetap utuh di `rising17-zeroflte-261128-1521` `RisingOS-9-261128-1521-CORE-COMMUNITY-zeroflte-ota.zip`, SHA-256: `2b2fac247a400734a9c484f25758e73bbd59ffac56ea8decf11367798dc51f0a`).*
+- **Boot & Recovery Image (`261129-1607`):** `boot.img` (`26,130,448` bytes, SHA-256: `bca637a4148c169d3050478780bd271d9dcf842edc409fc9e4c25bb6fde1902f`, kernel `0001..0026` `#3`) | `recovery.img` (`35,125,264` bytes, SHA-256: `61fe27830d126e5ac273613349f15ba2a34a6aab88e057bc1cc40a711f0bbacb`)
+- **Kernel:** `Linux version 6.6.144-4k-gbfc9ce877041-dirty #3 SMP PREEMPT Sun Nov 29 14:56:16 UTC 2026` (SukiSU-Nova v4.1.0, `prebuilt/Image` SHA-256: `7737f7cb381445ca22724945dcc76b0f032d5d4203667e86e77d1133f33896d0`, `dt.img` SHA-256: `242c1cd6a31cfb27f5b6b47a0968d5aae316f5ae00dd606b993915680895eae1`, `151` `.ko` modules) | **SELinux:** Permissive
+- **Batas Partisi:** `/system` <= `3124019200` bytes (pada `261129-1607` Vanilla: `2708 MiB` / `2979.3 MiB`, `2.6G / 3.5G` terpakai `75%` + `940M` bebas di `df -h`; pada `261128-1521` GMS: `2979.3 MiB / 2979.3 MiB max`) | `boot` <= `29360128` bytes (`28.0 MiB`) | `recovery` <= `35651584` bytes (`34.0 MiB`)
 
 ---
 
 ## 1. Do Not Break List (Fitur Terverifikasi Bekerja)
-- [x] Display & Touch (`1440x2560 @ 60Hz`, `s6_kms_hwcomposer` + `s6_drm_gralloc`)
-- [x] Audio Speaker & 3.5mm Jack (`zero_wm1840` jack clamp mode 0x4)
-- [x] Deep Sleep (`s2idle [deep]` built-in via `init.samsung.rc` + `0013` regulator leak fixes [`ak7375`, `max77693-haptic`, `sec_nfc`] + `0006` `sleep_watchdog=true` anti-hang/`WTCON=0`)
-- [x] Rear Camera (`s5c73c2` / `S5K2P2`) — **Terverifikasi cold-boot, viewfinder color/brightness parity, neutral JPEG, dan instant AF lock** (`v9`)
-- [x] Front Camera (`s5k4e6` + `SoftISP`) — **Tetap identik dengan `v4` (`15.3–15.6 fps`, `kBlackLevelFront=64`)**
-- [x] Wi-Fi / BT / RIL / GNSS (`gpsd`/`lhd`/`gnss`) / NFC / IR / Root (`SukiSU-Nova`)
-- [x] Fingerprint Hardware & TZ (`VFS7XXX` `/dev/vfsspi` + `MobiCore` `SYNAFP`/`SEC_SPI_DRIVER` + `libbauthserver.so` shim -> `type_check=1` `VIPER`, `func_ret_val=0`, enroll & auth terverifikasi user)
-- [x] Idle Stability / SLUB `kmalloc-16` Guard (`slub_debug=FZP,kmalloc-16 stack_depot_disable=on` via `0012`) — `sanity_checks=1, red_zone=1, poison=1, store_user=0`
-- [x] Hardware Video Decode (`s5p-mfc` v9 `0014` + `external/v4l2_codec2` AIDL `c2.v4l2.{avc,hevc,vp8,vp9}.decoder` + `0001-drop-abandoned-work-on-flush-race.patch` -> `0` error pada 15m playback & rapid seek)
-- [x] Bypass Charging (`vendor.lineage.health.IChargingControl/default` + `persist.sys.battery_bypass_supported=true` untuk GameSpace & `Settings -> Battery -> Charging control`)
+- [x] **Display & Touch:** `1440x2560 @ 60Hz` (`577.0 dpi`), `s6_kms_hwcomposer` + `minigbm`, `android.hardware.graphics.composer@2.1-service`, blur nonaktif (`TARGET_ENABLE_BLUR := false`) demi kelancaran 60fps
+- [x] **Audio Speaker & 3.5mm Jack:** `0 [zerowm1840]: zero-wm1840` (`48000 Hz` `PCM_16_BIT`, jack clamp mode `0x4` via `0004`, Dolby Effect ID 11)
+- [x] **Deep Sleep & Thermal / Power (`init.power.rc` + `0006`/`0013`–`0024`):** `s2idle [deep]`, regulator leaks `ak7375`/`max77693-haptic`/`sec_nfc` tertutup (`0013`), `sleep_watchdog=true` anti-hang + `WTCON=0` suspend (`0006` + `0020`), UFS `UFS_HS_G2` + L2 timers (`0021`), `ssp_iio` `kmalloc-16` UAF + `bcm4773` `-108` tertutup (`0022`), `brcmfmac` `D3_ACK` polling (`0023`), `ASV0 v15` voltages (`0024` + `gpu` min `800 mV` `0025`), 2-stage `zeroflte_pre_deep` 20 menit + screen-off cap `800/800/266 MHz`, cool thermals (`0019`), `zram0` `2047 MiB` (`lz4`, `swappiness=80`)
+- [x] **Bluetooth (`BCM4358A3` serdev `hci0`, `0026`):** `BT_REG_ON` (`gpf4-1`) dan `BT_WAKE` (`gpr3-4`) mempertahankan level saat sleep (`EXYNOS_PIN_PDN_PREV`), disertai konfigurasi sleep `&pinctrl_aud` UART4 (`gpz1-0,2` `PDN_INPUT` `PULL_UP`, `gpz1-1,3` `PDN_OUT1` `PULL_NONE`). Terverifikasi `State: ON`, `Bluetooth crashed 0 times`, lolos deep sleep (`mem`) & runtime suspend toggle (`7s`), discoverable/scan, `A2DP Source State: Enabled`, `Bonded devices: 1`.
+- [x] **Rear & Front Camera:** `Number of camera devices: 2` (`s5c73c2` / `S5K2P2` cold-boot `0005` + `30fps` `0010` + `v8/v9` AF/AE/color parity + `s5k4e6` `SoftISP`)
+- [x] **Wi-Fi / GNSS / Sensor / NFC / IR / Fingerprint / Root:** Wi-Fi (`brcmfmac`), `gpsd` + `lhd` + `sensor_shim.so` (`12` hardware sensors running di `sensorservice`), `sec-nfc` (`/dev/sec-nfc`), IR blaster (`/sys/class/sensors/irled_remote/irled_send`, `[16000, 60000]`), `/dev/vfsspi` (`VIPER`/`SYNAPTICS` `0011`, `HAL deaths: 0`), `SukiSU-Nova v4.1.0`
+- [x] **Video Decode (`c2.v4l2.{avc,hevc,vp8}.decoder` HW + `c2.android.vp9.decoder` NEON SW):** H.264/HEVC/VP8 memakai hardware `s5p-mfc` v9 (`0014` + `0025` + flush-race `0001`); VP9 (YouTube/NewTube) sengaja dialihkan ke `c2.android.vp9.decoder` (`ro.vendor.v4l2_codec2.decoder.supported.vp9=false` + dihapus dari `media_codecs_c2.xml`) karena HW VP9 korup pada stream DASH
+- [x] **SetupWizard, WebView & Fonts (Vanilla `261129-1607`):** `LineageSetupWizard` preopted (`WITH_GMS=false`), AOSP WebView `com.android.webview` (`158.0.8127.92`), `204` file `/product/fonts` utuh, Via Browser & NewTube terverifikasi aktif
+- [x] **Bypass Charging:** `vendor.lineage.health.IChargingControl/default` + `persist.sys.battery_bypass_supported=true`
 
 ---
-
 ## 2. Temuan Diagnostik Baseline (`v0-baseline` pada `06157df6085a9c3c`)
 1. **Kamera Delay (~250–450 ms) & ~15 fps (`901/1211 frames dropped` di `exynos7-flite`):**
    - `s5c73c2.c` (`s5k2p2_modes[1]`, `2664x1500`) memakai `vts_def = 1586` -> **60.05 fps**, membatasi eksposur preview ke <=16.5 ms (gelap/noisy).
@@ -73,6 +71,8 @@
 | **`full-rom-261128-1417`** | 2026-11-28 21:33 | Build awal `v14-rock-solid-0024` (`0001..0024`, `init.power.rc` 20m `zeroflte_pre_deep` + `800MHz`/`266MHz` screen-off caps, `SM_G92X` manifest, `ueventd.rc`, & `sepolicy`) | `boot.img` (`26,130,448` B, SHA-256: `67ca3c0dc83e...`) | **SUPERSEDED -> `261128-1521`:** Gagal early boot pada `1.272s` dengan `exynos-ufshc 15570000.ufs: link startup failed 1` (`ARG2=0x1`, `DP=0`, `CACHE/EFS/SYSTEM not found` -> TWRP) karena patch `0021` menimpa `rx_adv_fine_gran_sup_en = 0` di `exynos_ufs_parse_dt()` sebelum `DME_LINK_STARTUP`. | **BROKEN -> 1521** |
 | **`full-rom-261128-1521`** (`v14-rock-solid-0024`) | 2026-11-28 22:35 | Hotfix `0021` (kembalikan `rx_adv_fine_gran_*` & `dev_hw_reset` `udelay(5)` bawaan agar `DME_LINK_STARTUP` lolos di `KLUBG4G1BD`, tetap pertahankan `UFS_HS_G2`, `pa_tactivate=6` post-link, L2 timers, & `phy-samsung-ufs` `CFG_PRE_PWR_HS`) + seluruh `0001..0024`, `init.power.rc` (20m `zeroflte_pre_deep` + `800/266` caps), `SM_G92X` manifest, `ueventd.rc`, & `sepolicy` | `boot.img` (`26,130,448` B, SHA-256: `fc9d24db5f83...`), `recovery.img` (`35,133,456` B, SHA-256: `039caae2cac4...`) | **BUILT, FLASHED & HARDWARE-VERIFIED (`06157df6085a9c3c`):** `RisingOS-9-261128-1521-CORE-COMMUNITY-zeroflte-ota.zip` (`1,599,960,858` B, SHA-256: `2b2fac247a400734a9c484f25758e73bbd59ffac56ea8decf11367798dc51f0a`). Kernel `#6` (`Image` `740c76dd...`): boot `sys.boot_completed=1`, UFS `FAST series_B G_2 L_2`, screen-off `800 MHz`/`266 MHz` + `zeroflte_pre_deep`, screen-on restore `1.5/1.6 GHz` + `700 MHz`, RTC *deep sleep* `DELTA=13s` -> wake UFS `G_2 L_2` `125 MB/s` & Wi-Fi `0%` loss (`2.07 ms`), kamera 2x/fingerprint/audio/modem/11 sensor normal. | **RELEASED (`Latest`)** |
 
+| **`full-rom-261129-1607`** (`v15-vanilla-bt-0026`) | 2026-11-29 23:37 | Tambah `0025` (Panfrost min GPU `800 mV` + active BO/shrinker + `s5p_mfc` `0x22`/`0x69` recovery), **`0026`** (**BT `BCM4358A3` sleep pinctrl `EXYNOS_PIN_PDN_PREV` + `&pinctrl_aud` UART4 sleep state**), alihkan VP9 ke `c2.android.vp9.decoder`, `v4l2_codec2` keyframe gate pasca-flush, silence `RenderEngineTimes`, & build **Vanilla** (`WITH_GMS=false`, `LineageSetupWizard`, AOSP WebView `158.0.8127.92`, `204` fonts) | `boot.img` (`26,130,448` B, SHA-256: `bca637a4148c...`), `recovery.img` (`35,125,264` B, SHA-256: `61fe27830d12...`) | **BUILT, FLASHED (`RC=0`) & CHECKLIST-AUDITED (`06157df6085a9c3c`):** `RisingOS-9-261129-1607-VANILLA-COMMUNITY-zeroflte-ota.zip` (`1,455,347,159` B, SHA-256: `db169558...`), `/system` `2708/2979.3 MiB`. **Audit 2026-11-30 00:04 WIB:** boot `67,818 ms`, `0` Java/Native crash, `0` ANR, `0` Watchdog, `0` tombstone/ANR baru, `0` kernel Oops/BUG/panic, `0` Bluetooth crash (`State: ON`, `tx:58692 rx:3794`), Wi-Fi `78/130 Mbps` (`ping 1.1.1.1` `12.7 ms`), `12` HW sensors, `2` cameras, `Fingerprint` (`HAL deaths: 0`), `keystore2`, FBE `encrypted`, Doze `IDLE`/`ACTIVE`, `c2.android.vp9.decoder` aktif. *(Catatan checklist STABLE: SELinux masih `Permissive`, SIM/VoLTE belum dites karena `No SIM`, Widevine L3)*. | **FLASHED & VERIFIED** |
+
 > **Catatan Fitur Referensi:** `Hmbird/Windspeed` (`SCHED_PATCH` WALT-only), `BBR Brutal`, dan `SUSFS4KSU` patch yang tidak kompatibel dengan `SukiSU-Nova v4.1.0` tidak dipasang. `Baseband-guard` dilewati karena memerlukan patch invasif pada `security/selinux/` dan `CONFIG_LSM`.
 
 ---
@@ -113,7 +113,13 @@
 - `manifests/zeroflte_rising17.xml` & `scripts/build_kernel_linux.sh` — Tambahkan `<project path="kernel_src/SM_G92X" name="eiarf/SM_G92X" .../>` ke manifest dan auto-reset worktree bersih (mempertahankan cache `out/`) di `build_kernel_linux.sh` bila daftar/SHA patch berubah
 - `local_repos/device_samsung_universal7420-common/{ramdisk/etc/init.power.rc,ramdisk/etc/ueventd.samsungexynos7420.rc,sepolicy/vendor/{init.te,gpsd.te,init_postboot_sh.te}}` — 20-menit `zeroflte_pre_deep` + cap layar mati `800 MHz` CPU / `266 MHz` GPU, hapus baris invalid 4-kolom di `ueventd.rc:148`, dan lengkapi izin SELinux `init`/`gpsd`/`init_postboot_sh`
 
-> **Status Sinkronisasi GitHub:** Seluruh perubahan **`v14-rock-solid-0024`** (`41` patch: `0001..0024` kernel + `17` ROM/platform/Settings/`v4l2_codec2`/vendor patches, `manifests/zeroflte_rising17.xml`, `scripts/{build_kernel_linux.sh,verify_setup.py,apply_system_size_reduction.py}`, `local_repos/{device_samsung_universal7420-common,device_samsung_zeroflte,vendor_nk,sukisu_nova_kernel}`, `docs/README_BUILD_GUIDE.md`, dan `CHECKPOINT.md`) telah diverifikasi di ServerHive (`rising17` + `SM_G92X`) dan di-push ke `eiarf/zeroflte-android15-fixes` branch **`rising-17`**, siap di-build menjadi kernel + full ROM OTA baru.
+- `patches/kernel/0025-media-s5p-mfc-and-panfrost-seek-error-diag.patch` — Naikkan tegangan minimum `gpu_opp_table` (`266/350 MHz` -> `800 mV`, `420 MHz` -> `806.25 mV`), tambah guard BO unmapped/madvise di `panfrost_drv.c`, naikkan `shrinker.seeks = DEFAULT_SEEKS * 4` di `panfrost_gem_shrinker.c`, serta tangani `s5p_mfc` err `0x22`/`0x69` secara frame-level dan bersihkan `MFCINST_ERROR` saat `stop_streaming`
+- `patches/kernel/0026-arm64-dts-exynos7420-zeroflte-bt-sleep-pinctrl.patch` — Tambah `samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>` & `pin-pud-pdn` pada `bt_en_pin` (`gpf4-1`) dan `bt_wake_pin` (`gpr3-4`), serta pisah `bt_uart_bus` (`gpz1-0,2` `EXYNOS_PIN_PDN_INPUT` `PULL_UP`) dan `bt_uart_out` (`gpz1-1,3` `EXYNOS_PIN_PDN_OUT1` `PULL_NONE`) pada `&pinctrl_aud` / `&serial_4`
+- `patches/frameworks/native/0002-timestats-silence-renderengine-max-size-logspam.patch` — Turunkan log spam `RenderEngineTimes are already at its maximum size` dari `ALOGE` ke `ALOGV`
+- `local_repos/device_samsung_zeroflte/lineage_zeroflte.mk` & `scripts/build_rom.sh` — Default Vanilla (`WITH_GMS := false` / `WITH_GMS:-false`) dengan full dexpreopt
+- `local_repos/device_samsung_universal7420-common/` — VP9 routed ke `c2.android.vp9.decoder` (`vendor.prop` `ro.vendor.v4l2_codec2.decoder.supported.vp9=false` + `media_codecs_c2.xml`), `WITHOUT_RESERVED_SIZE := true`, `sensor_shim`, `vendor_init.te` `block_suspend`, smoothness tuning (`powerhint.json`, `init.postboot.sh`, `system.prop`), serta `prebuilt/{Image,dt.img,modules/*.ko}` terbaru (`151` `.ko` dari kernel `#3`)
+
+> **Status Sinkronisasi GitHub:** Seluruh perubahan terpadu **`v15-vanilla-bt-0026`** (`44` patch: `0001..0026` kernel + `18` ROM/platform/Settings/`v4l2_codec2`/frameworks/vendor patches, `manifests/zeroflte_rising17.xml`, `scripts/*`, `local_repos/*`, `docs/*`, dan **`CHECKPOINT.md` tunggal terpadu**) telah lolos `verify_setup.py` (`0 failures`) dan disinkronkan ke `eiarf/zeroflte-android15-fixes` branch **`rising-17`**.
 
 ---
 
@@ -136,6 +142,9 @@
 - Bukan bug di aplikasi kamera (Aperture) atau `ANDROID_LENS_FACING` di Camera HAL; `dumpsys media.camera` membuktikan Camera 0 hilang saat cold boot karena `s5c73c2 10-003d` gagal I2C (`-ENXIO`).
 - Warna biru rendah & foto setengah abu-abu pada `v4` disebabkan oleh offset `CameraBlob` (`width - sizeof(CameraBlob)` bukan `total_size - 8`) dan clamp `bGain <= 4.20`.
 - Perbedaan ekstrem viewfinder (`2664x1500`) gelap kuning-hijau vs JPEG (`5328x3000`) disebabkan oleh `kBlackLevel = 64` (memotong channel `B` `s5c73c2` yang ternyata pedestal-zeroed `~4 DN`) + sensitivitas `mode 0` `1.70x` (`G`) / `1.92x` (`B`) lebih tinggi dari `mode 6`.
+
+- **Kegagalan Bluetooth disebabkan hilangnya firmware `/vendor/firmware/brcm/BCM4358A3*.hcd` atau error `/dev/rfkill`:** Digugurkan. Firmware terload di boot (`BCM4358A3 Samsung Zero EU UART`), `/sys/class/rfkill/rfkill0` berstatus `1 0 0` (unblocked), dan `chmod 0666 /dev/rfkill` tetap menghasilkan timeout `RESET(0x0c03)` setelah deep sleep.
+- **Kegagalan Bluetooth terjadi di `serial_4` / HAL userspace setelah deep sleep:** Digugurkan. `rmmod hci_uart && modprobe hci_uart` pada device yang sudah rusak pasca-sleep langsung menghidupkan `hci0` tanpa reboot, membuktikan `BCM4358` kehilangan daya/RAM patch karena `gpf4-1` (`bt_en_pin`) jatuh ke `OUT0` saat deep sleep.
 
 ---
 
@@ -281,18 +290,42 @@
    - `ueventd.samsungexynos7420.rc`: Menghapus baris invalid 4-kolom di baris 148 (`/sys/bus/iio/devices/iio:device* 0664 system radio`).
    - `sepolicy/vendor/{init.te,gpsd.te,init_postboot_sh.te}`: Menambahkan izin `sysfs_devfreq` untuk `init`, `wakelock_use(gpsd)` + `binder_call(gpsd, system_server)` untuk `gpsd`, dan `settings_service`/`activity_service`/`content_service` untuk `init_postboot_sh` (terverifikasi lolos `precompiled_sepolicy` Android 17).
 
-#### B. Instruksi Siap Pakai untuk Model Berikutnya (Build Kernel + Full ROM + Update Release)
-Seluruh perubahan sudah tersinkron di `/serverhive/eiarf/zeroflte-fixes`, `/serverhive/eiarf/rising17`, `/serverhive/eiarf/SM_G92X`, dan GitHub `eiarf/zeroflte-android15-fixes` (`rising-17`). Untuk mem-build kernel `0001..0024` + full OTA ZIP ROM:
+### Investigasi & Perbaikan Bluetooth Deep Sleep (`0026`), VP9 SW Routing, & Audit Checklist `261129-1607` (`v15-vanilla-bt-0026`, `2026-11-30 00:05 WIB`)
+
+#### A. Akar Masalah Bluetooth & Solusi (`0026-arm64-dts-exynos7420-zeroflte-bt-sleep-pinctrl.patch`)
+1. **Gejala:** Bluetooth menyala normal setelah cold/warm boot, namun gagal menyala kembali atau timeout di HCI `RESET(0x0c03)` setelah perangkat masuk ke deep sleep (`mem`), baik ketika dimatikan lalu masuk sleep maupun setelah bangun dari sleep.
+2. **Akar Masalah:** Di `arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts`, pin `bt_en_pin` (`gpf4-1` / `BT_REG_ON`) dan `bt_wake_pin` (`gpr3-4`) tidak memiliki properti `samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>`, sehingga saat masuk sleep PMU Exynos7420 memaksa `BT_REG_ON` ke `OUT0`, memutus daya `BCM4358A3` dan menghapus firmware RAM (`BCM4358A3.samsung,zeroflte.hcd`) serta konfigurasi baudrate `921600`. Ketika bangun, `hci_bcm` menganggap chip persisten dan melewatkan setup ulang. Selain itu, `&pinctrl_aud` UART4 (`gpz1-0..3`) tanpa pengaturan PDN memaksa pin UART menjadi `OUT0` saat `PAD_RETENTION_AUD` aktif (memicu kondisi *UART BREAK* pada TXD).
+3. **Solusi (`0026`):** Menambahkan `EXYNOS_PIN_PDN_PREV` pada `bt_en_pin` (`gpf4-1`) dan `bt_wake_pin` (`gpr3-4`), serta memisahkan `bt_uart_bus` (`gpz1-0,2` `EXYNOS_PIN_PDN_INPUT` `PULL_UP`) dan `bt_uart_out` (`gpz1-1,3` `EXYNOS_PIN_PDN_OUT1` `PULL_NONE`) di `&pinctrl_aud` / `&serial_4`.
+4. **Verifikasi Hardware (`06157df6085a9c3c`, kernel `#3`):**
+   - Fresh boot: `State: ON`, `Bluetooth crashed 0 times`.
+   - Deep sleep (`echo mem > /sys/power/state`, `PM: suspend exit`, `rc=0`) -> `cmd bluetooth_manager enable` -> `State: ON`, `Bluetooth crashed 0 times`, `tx:66812`, `rx:4526`.
+   - Siklus deep sleep berulang saat BT menyala -> tetap `State: ON`, `tx:66816`, `rx:4549`.
+   - Runtime suspend (`disable` -> `7s` `runtime_status=suspended` -> `enable`) -> `State: ON`, `Bluetooth crashed 0 times`.
+   - Discoverable & inquiry scan -> `SCAN_MODE_CONNECTABLE_DISCOVERABLE`, UART TX/RX naik (`tx:75126`, `rx:6032`), `A2DP Source State: Enabled`, `Bonded devices: 1`.
+
+#### B. VP9 Video Decode Routing & Vanilla WebView (`261129-1607`)
+- **VP9 (`c2.android.vp9.decoder`):** Hardware VP9 (`s5p-mfc` v9) menghasilkan gambar korup pada stream DASH YouTube/NewTube; `c2.v4l2.vp9.decoder` dinonaktifkan (`ro.vendor.v4l2_codec2.decoder.supported.vp9=false` + dihapus dari `media_codecs_c2.xml`) sehingga VP9 ditangani oleh `c2.android.vp9.decoder` (NEON SW) dengan visual tajam & seek `+10s`/`-10s` bersih. H.264/HEVC/VP8 tetap memakai hardware `c2.v4l2.*`.
+- **Vanilla ROM (`WITH_GMS=false`):** `LineageSetupWizard` preopted, AOSP WebView `com.android.webview` (`158.0.8127.92`) aktif di Via Browser, dan `204` file `/product/fonts` utuh.
+
+#### C. Audit Checklist Live OTA `1607` (`06157df6085a9c3c`, 2026-11-30 00:04 WIB)
+- **Lolos Verifikasi:** Build `user`/`release-keys` (`ro.secure=1`, `ro.debuggable=0`, `ro.adb.secure=1`), patch platform `2026-11-01` (vendor `2018-06-01`), dirty flash OTA `61s` `RC=0`, boot `67,818 ms`, `/system` `75%` (`940M` free), `/data` `23%` (`19G` free), FBE `encrypted`, `keystore2` + `IGateKeeperService`, **`0` Java crash**, **`0` Native crash**, **`0` ANR**, **`0` `system_server` Watchdog**, **`0` tombstone/ANR baru** pasca-boot `1607`, **`0` kernel Oops/BUG/panic** (`lsmod=48`, eBPF aktif, ZRAM `2 GiB` `lz4`), **`0` Bluetooth crash**, Wi-Fi `78/130 Mbps` (`ping 1.1.1.1` `12.7 ms`, `example.com` `4.04 ms`), Doze `IDLE`/`ACTIVE`, `12` HW sensors, `2` camera devices, `Fingerprint` (`HAL deaths: 0`), `561` packages terpasang.
+- **Belum Memenuhi Standar Ketat "STABLE":** `SELinux: Permissive` (`52` logcat / `47` dmesg AVC denials saat runtime), `ro.control_privapp_permissions=log`, root `SukiSU-Nova v4.1.0` terpasang di boot, Widevine fallback ke L3 (`liboemcrypto.so` tidak ada), `LatinIME` non-fatal `UnsatisfiedLinkError: libjni_latinimegoogle.so`, SIM/VoLTE belum dites (`No SIM` terpasang), serta belum ada uji multi-hari (7+ hari uptime) & CTS/VTS. *(File tombstone/ANR lama di `/data/{tombstones,anr}` berasal dari uji build sebelumnya sebelum flash `1607`).*
+
+#### D. Instruksi Siap Pakai untuk Build Kernel + Full ROM Berikutnya
+Seluruh perubahan sudah tersinkron di `/serverhive5/eiarf/zeroflte-fixes`, `/serverhive5/eiarf/rising17`, dan GitHub `eiarf/zeroflte-android15-fixes` (`rising-17`). Untuk mem-build kernel `0001..0026` + full OTA ZIP ROM:
 ```bash
 # 1. Pastikan local_repos & platform patches tersinkron (tanpa perlu repo sync ulang):
-INIT_ONLY=1 bash /serverhive/eiarf/zeroflte-fixes/scripts/server_sync_and_setup.sh /serverhive/eiarf/rising17
+INIT_ONLY=1 bash /serverhive5/eiarf/zeroflte-fixes/scripts/server_sync_and_setup.sh /serverhive5/eiarf/rising17
 
-# 2. Build Linux 6.6.144 + SukiSU-Nova + patches 0001..0024 dan salin Image, dt.img, & *.ko ke prebuilt/:
-bash /serverhive/eiarf/zeroflte-fixes/scripts/build_kernel_linux.sh /serverhive/eiarf/rising17
+# 2. Build Linux 6.6.144 + SukiSU-Nova + patches 0001..0026 dan salin Image, dt.img, & *.ko ke prebuilt/:
+bash /serverhive5/eiarf/zeroflte-fixes/scripts/build_kernel_linux.sh /serverhive5/eiarf/rising17
 
-# 3. Sync prebuilt kernel/modules terbaru kembali ke zeroflte-fixes agar repo GitHub ikut menyimpan biner prebuilt terbaru:
-rsync -a --delete /serverhive/eiarf/rising17/device/samsung/universal7420-common/prebuilt/     /serverhive/eiarf/zeroflte-fixes/local_repos/device_samsung_universal7420-common/prebuilt/
+# 3. Sync prebuilt kernel/modules terbaru kembali ke zeroflte-fixes:
+rsync -a --delete /serverhive5/eiarf/rising17/device/samsung/universal7420-common/prebuilt/     /serverhive5/eiarf/zeroflte-fixes/local_repos/device_samsung_universal7420-common/prebuilt/
 
-# 4. Build Full Flashable OTA ZIP RisingOS-Revived Android 17 (user + Core GMS, memverifikasi /system <= 2979.3 MiB):
-BUILD_TYPE=user WITH_GMS=true CLEAN_MODE=installclean     bash /serverhive/eiarf/zeroflte-fixes/scripts/build_rom.sh /serverhive/eiarf/rising17
+# 4. Verifikasi pra-build (0 failures):
+python3 /serverhive5/eiarf/zeroflte-fixes/scripts/verify_setup.py
+
+# 5. Build Full Flashable OTA ZIP RisingOS-Revived Android 17 (Vanilla default: WITH_GMS=false):
+BUILD_TYPE=user WITH_GMS=false CLEAN_MODE=installclean     bash /serverhive5/eiarf/zeroflte-fixes/scripts/build_rom.sh /serverhive5/eiarf/rising17
 ```

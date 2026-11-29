@@ -1,0 +1,22 @@
+diff --git a/services/surfaceflinger/TimeStats/TimeStats.cpp b/services/surfaceflinger/TimeStats/TimeStats.cpp
+index 044cd89..c514f62 100644
+--- a/services/surfaceflinger/TimeStats/TimeStats.cpp
++++ b/services/surfaceflinger/TimeStats/TimeStats.cpp
+@@ -381,7 +381,7 @@ void TimeStats::recordRenderEngineDuration(nsecs_t startTime, nsecs_t endTime) {
+ 
+     std::lock_guard<std::mutex> lock(mMutex);
+     if (mGlobalRecord.renderEngineDurations.size() == MAX_NUM_TIME_RECORDS) {
+-        ALOGE("RenderEngineTimes are already at its maximum size[%zu]", MAX_NUM_TIME_RECORDS);
++        ALOGV("RenderEngineTimes are already at its maximum size[%zu]", MAX_NUM_TIME_RECORDS);
+         mGlobalRecord.renderEngineDurations.pop_front();
+     }
+     mGlobalRecord.renderEngineDurations.push_back({startTime, endTime});
+@@ -393,7 +393,7 @@ void TimeStats::recordRenderEngineDuration(nsecs_t startTime,
+ 
+     std::lock_guard<std::mutex> lock(mMutex);
+     if (mGlobalRecord.renderEngineDurations.size() == MAX_NUM_TIME_RECORDS) {
+-        ALOGE("RenderEngineTimes are already at its maximum size[%zu]", MAX_NUM_TIME_RECORDS);
++        ALOGV("RenderEngineTimes are already at its maximum size[%zu]", MAX_NUM_TIME_RECORDS);
+         mGlobalRecord.renderEngineDurations.pop_front();
+     }
+     mGlobalRecord.renderEngineDurations.push_back({startTime, endTime});

@@ -45,6 +45,7 @@ apply_patch "external/minigbm"                        "$PATCH_ROOT/external/mini
 apply_patch "external/v4l2_codec2"                    "$PATCH_ROOT/external/v4l2_codec2/0001-drop-abandoned-work-on-flush-race.patch"
 apply_patch "frameworks/base"                         "$PATCH_ROOT/frameworks/base/0001-fontmanager-systemfonts-null-safe-and-watchdog-timeout.patch"
 apply_patch "frameworks/native"                       "$PATCH_ROOT/frameworks/native/0001-gralloc2-gralloc5-renderengine-egl-loader.patch"
+apply_patch "frameworks/native"                       "$PATCH_ROOT/frameworks/native/0002-timestats-silence-renderengine-max-size-logspam.patch"
 apply_patch "system/core"                             "$PATCH_ROOT/system/core/0001-init-selinux-permissive-for-universal7420.patch"
 apply_patch "frameworks/opt/telephony"                "$PATCH_ROOT/frameworks/opt/telephony/0001-uicc-fall-back-to-the-SIM-records-ICCID.patch"
 apply_patch "hardware/interfaces"                     "$PATCH_ROOT/hardware/interfaces/0001-graphics-composer-2.1-service-stays-on-dev-binder.patch"

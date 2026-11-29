@@ -62,7 +62,8 @@ ro.zygote.disable_gl_preload=true
 ro.vendor.v4l2_codec2.decoder.supported.h264=true
 ro.vendor.v4l2_codec2.decoder.supported.hevc=true
 ro.vendor.v4l2_codec2.decoder.supported.vp8=true
-ro.vendor.v4l2_codec2.decoder.supported.vp9=true
+# MFC v9 VP9 HW decode scrambles YouTube DASH streams; route VP9 to c2.android.vp9.decoder
+ro.vendor.v4l2_codec2.decoder.supported.vp9=false
 ro.vendor.v4l2_codec2.decode_concurrent_instances=8
 debug.stagefright.c2-poolmask=0xf50000
 media.c2.hal.selection=aidl
