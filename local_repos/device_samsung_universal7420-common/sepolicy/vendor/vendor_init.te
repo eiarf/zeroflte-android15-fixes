@@ -69,3 +69,6 @@ set_prop(vendor_init, vendor_radio_prop)
 # persist.vendor.enable.thermal.genl=true is refused and the thermal HAL
 # polls instead of waking on netlink trip events.
 set_prop(vendor_init, vendor_thermal_prop)
+
+# init.power.rc writes /sys/power/wake_lock (zeroflte_pre_deep)
+allow vendor_init self:global_capability2_class_set block_suspend;

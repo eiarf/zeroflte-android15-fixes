@@ -1,8 +1,8 @@
 diff --git a/components/DecodeComponent.cpp b/components/DecodeComponent.cpp
-index 00880d7..c015b1d 100644
+index 00880d7..bc77216 100644
 --- a/components/DecodeComponent.cpp
 +++ b/components/DecodeComponent.cpp
-@@ -479,7 +479,11 @@ void DecodeComponent::onDecodeDone(int32_t bitstreamId, VideoDecoder::DecodeStat
+@@ -479,14 +479,18 @@ void DecodeComponent::onDecodeDone(int32_t bitstreamId, VideoDecoder::DecodeStat
      ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
  
      auto it = mWorksAtDecoder.find(bitstreamId);
@@ -15,7 +15,15 @@ index 00880d7..c015b1d 100644
      C2Work* work = it->second.get();
  
      switch (status) {
-@@ -517,8 +521,8 @@ void DecodeComponent::onOutputFrameReady(std::unique_ptr<VideoFrame> frame) {
+     case VideoDecoder::DecodeStatus::kAborted:
+         work->input.buffers.front().reset();
+         work->worklets.front()->output.flags = static_cast<C2FrameData::flags_t>(
+-                work->worklets.front()->output.flags & C2FrameData::FLAG_DROP_FRAME);
++                work->worklets.front()->output.flags | C2FrameData::FLAG_DROP_FRAME);
+         mOutputBitstreamIds.push(bitstreamId);
+ 
+         pumpReportWork();
+@@ -517,12 +521,21 @@ void DecodeComponent::onOutputFrameReady(std::unique_ptr<VideoFrame> frame) {
      const int32_t bitstreamId = frame->getBitstreamId();
      auto it = mWorksAtDecoder.find(bitstreamId);
      if (it == mWorksAtDecoder.end()) {
@@ -26,3 +34,240 @@ index 00880d7..c015b1d 100644
          return;
      }
      C2Work* work = it->second.get();
+ 
++    if (frame->isCorrupt()) {
++        ALOGW("Dropping corrupted decoded output frame for bitstreamId=%d", bitstreamId);
++        work->worklets.front()->output.flags = static_cast<C2FrameData::flags_t>(
++                work->worklets.front()->output.flags | C2FrameData::FLAG_DROP_FRAME);
++        mOutputBitstreamIds.push(bitstreamId);
++        pumpReportWork();
++        return;
++    }
++
+     C2ConstGraphicBlock constBlock = std::move(frame)->getGraphicBlock();
+     std::shared_ptr<C2Buffer> buffer = C2Buffer::CreateGraphicBuffer(std::move(constBlock));
+     if (mPendingColorAspectsChange &&
+diff --git a/components/include/v4l2_codec2/components/VideoFrame.h b/components/include/v4l2_codec2/components/VideoFrame.h
+index b5d7b99..becbecf 100644
+--- a/components/include/v4l2_codec2/components/VideoFrame.h
++++ b/components/include/v4l2_codec2/components/VideoFrame.h
+@@ -32,6 +32,9 @@ public:
+     void setBitstreamId(int32_t bitstreamId);
+     int32_t getBitstreamId() const;
+ 
++    void setCorrupt(bool corrupt) { mCorrupt = corrupt; }
++    bool isCorrupt() const { return mCorrupt; }
++
+     // Get the read-only C2GraphicBlock, should be called after calling setVisibleRect().
+     C2ConstGraphicBlock getGraphicBlock();
+ 
+@@ -42,6 +45,7 @@ private:
+     std::vector<int> mFds;
+     Rect mVisibleRect;
+     int32_t mBitstreamId = -1;
++    bool mCorrupt = false;
+ };
+ 
+ }  // namespace android
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 52b63b1..6436e9d 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -31,37 +31,81 @@ namespace {
+ // Extra buffers for transmitting in the whole video pipeline.
+ constexpr size_t kNumExtraOutputBuffers = 4;
+ 
+-bool waitForDRC(const C2ConstLinearBlock& input, std::optional<VideoCodec> codec) {
++enum class FlushFrameClass {
++    kKeyFrame,
++    kCodecConfigOnly,
++    kInterFrame,
++};
++
++FlushFrameClass classifyFrameAfterFlush(const C2ConstLinearBlock& input,
++                                        std::optional<VideoCodec> codec) {
++    if (!codec) return FlushFrameClass::kKeyFrame;
++
+     C2ReadView view = input.map().get();
+     const uint8_t* pos = view.data();
+-    // frame type takes the (2) position in first byte of VP9  uncompressed header
+-    const uint8_t kVP9FrameTypeMask = 0x4;
+-    // frame type takes the (0) position in first byte of VP8 uncompressed header
+-    const uint8_t kVP8FrameTypeMask = 0x1;
++    const size_t len = view.capacity();
++    if (!pos || len == 0) return FlushFrameClass::kCodecConfigOnly;
+ 
+     switch (*codec) {
+     case VideoCodec::H264: {
+-        H264NalParser parser(view.data(), view.capacity());
+-        return parser.locateIDR();
++        H264NalParser parser(pos, len);
++        bool hasIdr = false;
++        bool hasConfig = false;
++        bool hasNonIdrSlice = false;
++        while (parser.locateNextNal()) {
++            if (parser.length() == 0) continue;
++            const uint8_t naluType = parser.type();
++            if (naluType == H264NalParser::kIDRType) {
++                hasIdr = true;
++            } else if (naluType >= 1 && naluType <= 4) {
++                hasNonIdrSlice = true;
++            } else if (naluType == H264NalParser::kSPSType ||
++                       naluType == H264NalParser::kPPSType) {
++                hasConfig = true;
++            }
++        }
++        if (hasIdr) return FlushFrameClass::kKeyFrame;
++        if (hasConfig && !hasNonIdrSlice) return FlushFrameClass::kCodecConfigOnly;
++        if (hasNonIdrSlice) return FlushFrameClass::kInterFrame;
++        return FlushFrameClass::kCodecConfigOnly;
+     }
+     case VideoCodec::HEVC: {
+-        HEVCNalParser parser(view.data(), view.capacity());
+-        return parser.locateIDR();
++        HEVCNalParser parser(pos, len);
++        bool hasIrap = false;
++        bool hasConfig = false;
++        bool hasNonIrapSlice = false;
++        while (parser.locateNextNal()) {
++            if (parser.length() == 0) continue;
++            const uint8_t naluType = parser.type();
++            if (naluType >= 16 && naluType <= 21) {
++                hasIrap = true;
++            } else if (naluType <= 15) {
++                hasNonIrapSlice = true;
++            } else if (naluType >= 32 && naluType <= 34) {
++                hasConfig = true;
++            }
++        }
++        if (hasIrap) return FlushFrameClass::kKeyFrame;
++        if (hasConfig && !hasNonIrapSlice) return FlushFrameClass::kCodecConfigOnly;
++        if (hasNonIrapSlice) return FlushFrameClass::kInterFrame;
++        return FlushFrameClass::kCodecConfigOnly;
+     }
+-    // For VP8 and VP9 it is assumed that the input buffer contains a single
+-    // frame that is not fragmented.
+     case VideoCodec::VP9:
+-        // 0 - key frame; 1 - interframe
+-        return ((pos[0] & kVP9FrameTypeMask) == 0);
++        // show_existing_frame (0x08) == 0 and frame_type (0x04) == 0 => key frame.
++        return ((pos[0] & 0x0c) == 0) ? FlushFrameClass::kKeyFrame : FlushFrameClass::kInterFrame;
+     case VideoCodec::VP8:
+-        // 0 - key frame; 1 - interframe;
+-        return ((pos[0] & kVP8FrameTypeMask) == 0);
++        // 0 - key frame; 1 - interframe
++        return ((pos[0] & 0x01) == 0) ? FlushFrameClass::kKeyFrame : FlushFrameClass::kInterFrame;
+     case VideoCodec::AV1:
+-        // This is not easily checked and is not breaking to ignore
+-        break;
++        return FlushFrameClass::kKeyFrame;
+     }
+ 
+-    return false;
++    return FlushFrameClass::kKeyFrame;
++}
++
++bool waitForDRC(const C2ConstLinearBlock& input, std::optional<VideoCodec> codec) {
++    if (!codec || *codec == VideoCodec::AV1) return false;
++    return classifyFrameAfterFlush(input, codec) == FlushFrameClass::kKeyFrame;
+ }
+ 
+ }  // namespace
+@@ -369,6 +413,21 @@ void V4L2Decoder::decode(std::unique_ptr<ConstBitstreamBuffer> buffer, DecodeCB
+     if (!mIsSecure && mInitialEosBuffer && !mPendingDRC)
+         mPendingDRC = waitForDRC(buffer->dmabuf, mCodec);
+ 
++    if (!mIsSecure && mWaitForKeyFrame) {
++        const FlushFrameClass frameClass = classifyFrameAfterFlush(buffer->dmabuf, mCodec);
++        if (frameClass == FlushFrameClass::kInterFrame) {
++            ALOGV("Dropping non-keyframe (bitstreamId=%d) while waiting for keyframe after flush",
++                  buffer->id);
++            mTaskRunner->PostTask(FROM_HERE,
++                                 ::base::BindOnce(std::move(decodeCb),
++                                                  VideoDecoder::DecodeStatus::kAborted));
++            return;
++        }
++        if (frameClass == FlushFrameClass::kKeyFrame) {
++            mWaitForKeyFrame = false;
++        }
++    }
++
+     mDecodeRequests.push(DecodeRequest(std::move(buffer), std::move(decodeCb)));
+     pumpDecodeRequest();
+ }
+@@ -545,6 +604,16 @@ void V4L2Decoder::flush() {
+         return;
+     }
+ 
++    // Abort queued decode requests that have not been submitted to V4L2 yet so
++    // stale pre-flush inter-frames cannot leak after STREAMOFF/DPB_FLUSH.
++    while (!mDecodeRequests.empty()) {
++        if (mDecodeRequests.front().decodeCb) {
++            std::move(mDecodeRequests.front().decodeCb)
++                    .Run(VideoDecoder::DecodeStatus::kAborted);
++        }
++        mDecodeRequests.pop();
++    }
++
+     // Call all pending callbacks.
+     for (auto& item : mPendingDecodeCbs) {
+         std::move(item.second).Run(VideoDecoder::DecodeStatus::kAborted);
+@@ -597,6 +666,7 @@ void V4L2Decoder::flush() {
+         return;
+     }
+ 
++    mWaitForKeyFrame = (!mIsSecure && !mInitialEosBuffer);
+     setState(State::Idle);
+ }
+ 
+@@ -674,6 +744,7 @@ void V4L2Decoder::serviceDeviceTask(bool event) {
+             ALOGV("Send output frame(bitstreamId=%d) to client", bitstreamId);
+             frame->setBitstreamId(bitstreamId);
+             frame->setVisibleRect(mVisibleRect);
++            frame->setCorrupt(dequeuedBuffer->isError());
+             mOutputCb.Run(std::move(frame));
+         } else {
+             // Workaround(b/168750131): If the buffer is not enqueued before the next drain is done,
+diff --git a/v4l2/V4L2Device.cpp b/v4l2/V4L2Device.cpp
+index f8df182..57f0c5d 100644
+--- a/v4l2/V4L2Device.cpp
++++ b/v4l2/V4L2Device.cpp
+@@ -640,6 +640,13 @@ bool V4L2ReadableBuffer::isKeyframe() const {
+     return mBufferData->mV4l2Buffer.flags & V4L2_BUF_FLAG_KEYFRAME;
+ }
+ 
++bool V4L2ReadableBuffer::isError() const {
++    DCHECK_CALLED_ON_VALID_SEQUENCE(mSequenceChecker);
++    ALOG_ASSERT(mBufferData);
++
++    return mBufferData->mV4l2Buffer.flags & V4L2_BUF_FLAG_ERROR;
++}
++
+ struct timeval V4L2ReadableBuffer::getTimeStamp() const {
+     DCHECK_CALLED_ON_VALID_SEQUENCE(mSequenceChecker);
+     ALOG_ASSERT(mBufferData);
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+index c825f74..84d60ea 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+@@ -117,6 +117,7 @@ private:
+     std::map<int32_t, DecodeCB> mPendingDecodeCbs;
+     // Marks that we need to wait for DRC before drain can complete.
+     bool mPendingDRC = false;
++    bool mWaitForKeyFrame = false;
+     // Holds information about secure playback, which won't allow decoder to
+     // access frames in order to provide extra meta information (like checking
+     // for pending DRC).
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+index b243d47..6305597 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+@@ -161,6 +161,8 @@ public:
+     bool isLast() const;
+     // Returns whether the V4L2_BUF_FLAG_KEYFRAME flag is set for this buffer.
+     bool isKeyframe() const;
++    // Returns whether the V4L2_BUF_FLAG_ERROR flag is set for this buffer.
++    bool isError() const;
+     // Return the timestamp set by the driver on this buffer.
+     struct timeval getTimeStamp() const;
+     // Returns the number of planes in this buffer.

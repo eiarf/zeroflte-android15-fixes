@@ -1,0 +1,122 @@
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+index 4ccdd64e7..05722e7dc 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+@@ -1263,17 +1263,17 @@ gpu_opp_table: opp-table {
+ 
+ 		opp-266000000 {
+ 			opp-hz = /bits/ 64 <266000000>;
+-			opp-microvolt = <762500>;
++			opp-microvolt = <800000>;
+ 		};
+ 
+ 		opp-350000000 {
+ 			opp-hz = /bits/ 64 <350000000>;
+-			opp-microvolt = <768750>;
++			opp-microvolt = <800000>;
+ 		};
+ 
+ 		opp-420000000 {
+ 			opp-hz = /bits/ 64 <420000000>;
+-			opp-microvolt = <775000>;
++			opp-microvolt = <806250>;
+ 		};
+ 
+ 		opp-544000000 {
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index d46ac4755..eb85c4556 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -169,6 +169,12 @@ panfrost_lookup_bos(struct drm_device *dev,
+ 			ret = -EINVAL;
+ 			break;
+ 		}
++		if (!bo->is_heap &&
++		    (!mapping->active || READ_ONCE(bo->base.madv) < 0)) {
++			panfrost_gem_mapping_put(mapping);
++			ret = -EINVAL;
++			break;
++		}
+ 
+ 		atomic_inc(&bo->gpu_usecount);
+ 		job->mappings[i] = mapping;
+diff --git a/drivers/gpu/drm/panfrost/panfrost_gem_shrinker.c b/drivers/gpu/drm/panfrost/panfrost_gem_shrinker.c
+index bad968707..dc296ef1a 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_gem_shrinker.c
++++ b/drivers/gpu/drm/panfrost/panfrost_gem_shrinker.c
+@@ -107,7 +107,7 @@ void panfrost_gem_shrinker_init(struct drm_device *dev)
+ 	struct panfrost_device *pfdev = dev->dev_private;
+ 	pfdev->shrinker.count_objects = panfrost_gem_shrinker_count;
+ 	pfdev->shrinker.scan_objects = panfrost_gem_shrinker_scan;
+-	pfdev->shrinker.seeks = DEFAULT_SEEKS;
++	pfdev->shrinker.seeks = DEFAULT_SEEKS * 4;
+ 	WARN_ON(register_shrinker(&pfdev->shrinker, "drm-panfrost"));
+ }
+ 
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 577157164..6654b4294 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -693,19 +693,25 @@ static irqreturn_t s5p_mfc_irq(int irq, void *priv)
+ 	err = s5p_mfc_hw_call(dev->mfc_ops, get_int_err, dev);
+ 	mfc_debug(1, "Int reason: %d (err: %08x)\n", reason, err);
+ 	switch (reason) {
+-	case S5P_MFC_R2H_CMD_ERR_RET:
+-		/* An error has occurred */
+-		if (ctx->state == MFCINST_RUNNING &&
+-			(s5p_mfc_hw_call(dev->mfc_ops, err_dec, err) >=
+-				dev->warn_start ||
+-				err == S5P_FIMV_ERR_NO_VALID_SEQ_HDR ||
+-				err == S5P_FIMV_ERR_INCOMPLETE_FRAME ||
+-				err == S5P_FIMV_ERR_TIMEOUT))
++	case S5P_MFC_R2H_CMD_ERR_RET: {
++		unsigned int dec_err = s5p_mfc_hw_call(dev->mfc_ops, err_dec, err);
++
++		/* Treat slice/missing-ref decode errors (incl. 0x22/0x69 on seek) as frame-level
++		 * errors instead of permanently wedging the context in MFCINST_ERROR.
++		 */
++		if (ctx && ctx->state == MFCINST_RUNNING &&
++			(dec_err >= dev->warn_start ||
++				dec_err == 0x22 ||
++				dec_err == 0x69 ||
++				dec_err == S5P_FIMV_ERR_NO_VALID_SEQ_HDR ||
++				dec_err == S5P_FIMV_ERR_INCOMPLETE_FRAME ||
++				dec_err == S5P_FIMV_ERR_TIMEOUT))
+ 			s5p_mfc_handle_frame(ctx, reason, err);
+ 		else
+ 			s5p_mfc_handle_error(dev, ctx, reason, err);
+ 		clear_bit(0, &dev->enter_suspend);
+ 		break;
++	}
+ 
+ 	case S5P_MFC_R2H_CMD_SLICE_DONE_RET:
+ 	case S5P_MFC_R2H_CMD_FIELD_DONE_RET:
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 2d550035b..92b206812 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -1222,7 +1222,11 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		INIT_LIST_HEAD(&ctx->dst_queue);
+ 		ctx->dst_queue_cnt = 0;
+ 		ctx->dec_dst_flag = 0;
+-		if (IS_MFCV6_PLUS(dev) && (ctx->state == MFCINST_RUNNING)) {
++		if (IS_MFCV6_PLUS(dev) &&
++		    (ctx->state == MFCINST_RUNNING ||
++		     ctx->state == MFCINST_FINISHING ||
++		     ctx->state == MFCINST_FINISHED ||
++		     ctx->state == MFCINST_ERROR)) {
+ 			ctx->dpb_flush_flag = 1;
+ 			ctx->state = MFCINST_FLUSH;
+ 			set_work_bit_irqsave(ctx);
+@@ -1237,6 +1241,11 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		s5p_mfc_cleanup_queue(&ctx->src_queue, &ctx->vq_src);
+ 		INIT_LIST_HEAD(&ctx->src_queue);
+ 		ctx->src_queue_cnt = 0;
++		ctx->consumed_stream = 0;
++		ctx->after_packed_pb = 0;
++		if (ctx->state == MFCINST_ERROR &&
++		    ctx->capture_state == QUEUE_BUFS_MMAPED)
++			ctx->state = MFCINST_RUNNING;
+ 	}
+ 	if (aborted)
+ 		ctx->state = MFCINST_RUNNING;

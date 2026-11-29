@@ -6,7 +6,7 @@ BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
 BUILD_TYPE="${BUILD_TYPE:-user}"
 JOBS="${JOBS:-$(nproc)}"
-WITH_GMS="${WITH_GMS:-true}"
+WITH_GMS="${WITH_GMS:-false}"
 CLEAN_MODE="${CLEAN_MODE:-none}"   # none | installclean | clean
 MAX_SYSTEM_BYTES=3124019200       # SM-G920F /system partition = 762700 * 4096 (2979.3 MiB)
 
@@ -16,7 +16,11 @@ if [[ ! -f "$ROM_DIR/build/envsetup.sh" ]]; then
 fi
 
 echo "=== Applying and verifying platform patches ==="
-bash "$BUNDLE_DIR/scripts/apply_patches.sh" "$ROM_DIR"
+if [[ "$WITH_GMS" == "true" ]]; then
+    bash "$BUNDLE_DIR/scripts/apply_patches.sh" "$ROM_DIR"
+else
+    SKIP_GMS=1 bash "$BUNDLE_DIR/scripts/apply_patches.sh" "$ROM_DIR"
+fi
 
 PREBUILT_DIR="$ROM_DIR/device/samsung/universal7420-common/prebuilt"
 python3 "$BUNDLE_DIR/scripts/patch_kernel_image.py" "$PREBUILT_DIR/Image" --verify --text-offset 0x205000

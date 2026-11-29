@@ -20,8 +20,9 @@ echo fq > /proc/sys/net/core/default_qdisc 2>/dev/null || true
 echo bbr > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || true
 echo 1 > /proc/sys/net/ipv4/tcp_ecn 2>/dev/null || true
 
-# 4. VM tuning for 3GB RAM + ZRAM responsiveness
-echo 100 > /proc/sys/vm/swappiness
+# 4. VM & UFS I/O tuning for 3GB RAM + Vanilla smoothness
+echo 0 > /sys/block/sda/queue/iostats 2>/dev/null || true
+echo 80 > /proc/sys/vm/swappiness
 echo 0 > /proc/sys/vm/page-cluster
 echo 80 > /proc/sys/vm/vfs_cache_pressure
 if [ -f /sys/vm/watermark_boost_factor ] || [ -f /proc/sys/vm/watermark_boost_factor ]; then

@@ -3,6 +3,7 @@ ro.boot.bootdevice=15570000.ufs
 
 # Dalvik
 dalvik.vm.dex2oat64.enabled=true
+dalvik.vm.dexopt.secondary=true
 
 # HWC / SurfaceFlinger (balanced 60Hz composition on Exynos 7420 / Panfrost)
 ro.surface_flinger.max_frame_buffer_acquired_buffers=3
@@ -26,6 +27,9 @@ debug.stagefright.c2inputsurface=-1
 
 # LMKD
 ro.lmk.log_stats=true
+ro.lmk.use_psi=true
+ro.lmk.kill_heaviest_task=true
+ro.lmk.swap_free_low_percentage=15
 
 # NFC
 ro.nfc.fw_dl_on_boot=false

@@ -56,6 +56,9 @@ def check_json_files() -> None:
                 assert "Nodes" in data and "Actions" in data
                 touch_nodes = [n for n in data["Nodes"] if n.get("Name") == "TouchInhibit"]
                 assert touch_nodes, "TouchInhibit node missing from powerhint.json"
+                node_vals = {n["Name"]: set(n.get("Values", [])) for n in data["Nodes"]}
+                for act in data["Actions"]:
+                    assert act["Value"] in node_vals.get(act["Node"], set()), f"Action {act} value missing in Node {act['Node']}"
             elif jp.name == "thermal_info_config.json":
                 assert "Sensors" in data and len(data["Sensors"]) >= 2
             elif jp.name == "task_profiles.json":
