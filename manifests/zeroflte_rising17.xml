@@ -3,6 +3,14 @@
   <!-- Explicit GitHub remote to avoid colliding with RisingOS default remote -->
   <remote name="gh_s6" fetch="https://github.com" />
 
+  <!-- Evolution-X/packages_resources_apps is unavailable upstream; track crDroid's com.crdroid.apps.resources -->
+  <remove-project name="packages_resources_apps" />
+  <project path="packages/resources/apps"
+           name="crdroidandroid/android_packages_resources_apps"
+           remote="gh_s6"
+           revision="16.0"
+           clone-depth="1" />
+
   <!-- Runtime Linux 6.6 LTS kernel source (built with SukiSU-Nova + patches/kernel/0001..0024
        into device/samsung/universal7420-common/prebuilt via scripts/build_kernel_linux.sh) -->
   <project path="kernel_src/SM_G92X"

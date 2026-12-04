@@ -1,0 +1,37 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/KeyguardSettingsViewBinder.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/KeyguardSettingsViewBinder.kt
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/KeyguardSettingsViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/KeyguardSettingsViewBinder.kt
+@@ -143,8 +143,13 @@
+ 
+     /** Opens the lock styles picker over the lock screen without requesting an unlock. */
+     private fun navigateToLockScreenSettings(activityStarter: ActivityStarter, view: View) {
++        val intent = WallpaperPickerIntentUtils.getIntent(view.context, LAUNCH_SOURCE_KEYGUARD)
++        if (intent.resolveActivity(view.context.packageManager) == null) {
++            android.util.Log.w(TAG, "No activity found to handle lock screen settings intent")
++            return
++        }
+         activityStarter.startActivity(
+-            WallpaperPickerIntentUtils.getIntent(view.context, LAUNCH_SOURCE_KEYGUARD),
++            intent,
+             /* dismissShade= */ true,
+             // The switcher grows out of the lock screen by itself; animating from the hidden
+             // popup looked off.
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/util/WallpaperPickerIntentUtils.kt b/packages/SystemUI/src/com/android/systemui/keyguard/util/WallpaperPickerIntentUtils.kt
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/util/WallpaperPickerIntentUtils.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/util/WallpaperPickerIntentUtils.kt
+@@ -36,9 +36,14 @@
+                 }
+             if (lockScreens.resolveActivity(context.packageManager) != null) return lockScreens
+         }
++        val pkgIntent = Intent(Intent.ACTION_SET_WALLPAPER).apply {
++            flags = Intent.FLAG_ACTIVITY_NEW_TASK
++            setPackage(wpPkg)
++            putExtra(WALLPAPER_LAUNCH_SOURCE, launchSource)
++        }
++        if (pkgIntent.resolveActivity(context.packageManager) != null) return pkgIntent
+         return Intent(Intent.ACTION_SET_WALLPAPER).apply {
+             flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-            setPackage(wpPkg)
+             putExtra(WALLPAPER_LAUNCH_SOURCE, launchSource)
+         }
+     }

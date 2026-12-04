@@ -18,4 +18,5 @@ allow hal_wifi_default sysfs_wifi_writable:file rw_file_perms;
 
 set_prop(hal_wifi_default, wifi_prop)
 set_prop(hal_wifi_default, vendor_wifi_prop)
+get_prop(hal_wifi_default, persist_vendor_debug_wifi_prop)
 

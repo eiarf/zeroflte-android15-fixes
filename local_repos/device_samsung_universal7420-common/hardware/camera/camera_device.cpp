@@ -179,6 +179,7 @@ ScopedAStatus AidlCameraDeviceSession::close() {
     }
 
     pipeline_.closeNodes();
+    isp_.releaseScratchBuffers();
     gralloc_.clearAll();
 
     {
@@ -523,7 +524,7 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
             // Drain pre-torch queued frames, then meter twice with fast damping (~230ms total)
             // so full-res capture converges accurately under flash illumination.
             AeAwbController flashAe = aeAwb_;
-            for (int k = 0; k < 7; ++k) {
+            for (int k = 0; k < 7 && !flushing_.load() && !stopWorker_; ++k) {
                 RawFrameView mframe{};
                 if (pipeline_.dequeueFrame(&mframe, 400)) {
                     const uint16_t* staged = (k == 2 || k == 5)
@@ -559,11 +560,20 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
         }
     }
 
+    if (switchedToFull && (flushing_.load() || stopWorker_)) {
+        if (captureFlashFired || flashTorchActive_) {
+            setTorchSysfs(false);
+            flashTorchActive_ = false;
+        }
+        returnQueuedAsError(req);
+        return;
+    }
+
     AeAwbResult fullCaptureAe = hasFlashAe ? flashAeRes : aeAwb_.current();
     if (switchedToFull) {
         // Carry over AE gain/exposure into 16MP, compensating for rear mode-0 1.70x sensitivity & 1.12x B/G
         AeAwbResult prevAe = fullCaptureAe;
-        if (pipeline_.startStream(nodes_.fullWidth, nodes_.fullHeight, 3)) {
+        if (pipeline_.startStream(nodes_.fullWidth, nodes_.fullHeight, 2)) {
             SensorCtrlLimits fullLim = pipeline_.querySensorLimits();
             double prevLines = prevAe.appliedExposureNs / std::max(1.0, fullLim.lineDurationNs);
             double prevEv = std::max(1.0, prevLines) * (prevAe.analogGain / 32.0) *
@@ -594,9 +604,9 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
             if (!nodes_.isFront && !hasFlashAe) {
                 fullCaptureAe.bGain = std::clamp(fullCaptureAe.bGain * 0.90f, 0.70f, 6.50f);
             }
-            // Discard 3 transition frames so new exposure & PLL latch cleanly
+            // Discard 2 transition frames so new exposure & PLL latch cleanly without stalling preview queue
             RawFrameView skip{};
-            for (int k = 0; k < 3; ++k) {
+            for (int k = 0; k < 2 && !flushing_.load() && !stopWorker_; ++k) {
                 if (pipeline_.dequeueFrame(&skip)) {
                     pipeline_.requeueFrame(skip.bufferIndex);
                 }
@@ -727,8 +737,10 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
     }
 
     if (switchedToFull) {
-        // Restore binned viewfinder stream cleanly for subsequent preview frames
-        if (pipeline_.startStream(nodes_.previewWidth, nodes_.previewHeight, 3)) {
+        isp_.releaseScratchBuffers();
+        // Restore binned viewfinder stream cleanly for subsequent preview frames unless flushing/closing
+        if (!flushing_.load() && !stopWorker_ &&
+            pipeline_.startStream(nodes_.previewWidth, nodes_.previewHeight, 3)) {
             sensorLimits_ = pipeline_.querySensorLimits();
             pipeline_.applyExposureGain(aeRes.exposureLines, aeRes.analogGain, aeRes.digitalGain);
         }

@@ -129,6 +129,12 @@
         },
         {
             "PowerHint": "INTERACTION",
+            "Node": "CPULittleClusterMinFreq",
+            "Duration": 120,
+            "Value": "800000"
+        },
+        {
+            "PowerHint": "INTERACTION",
             "Node": "GPUMinFreq",
             "Duration": 120,
             "Value": "350000000"

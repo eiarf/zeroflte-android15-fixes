@@ -31,3 +31,6 @@ vendor_restricted_prop(vendor_display_prop)
 
 # v4l2_codec2 configuration
 vendor_internal_prop(vendor_codec2_prop)
+
+# GPS chip vendor identification (ro.gps.chip.vendor)
+vendor_internal_prop(vendor_gps_prop)

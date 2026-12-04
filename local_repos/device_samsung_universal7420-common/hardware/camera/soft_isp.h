@@ -119,6 +119,7 @@ public:
     // Copies non-cacheable DMA-BUF RAW10 data into a cache-backed buffer once per frame.
     const uint16_t* stageRaw(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t rawStrideBytes);
     int32_t stagedStrideBytes() const { return stagedW_ * 2; }
+    void releaseScratchBuffers();
 
     bool processOutput(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t rawStrideBytes,
                        int32_t activeW, int32_t activeH, BayerPattern pattern,
