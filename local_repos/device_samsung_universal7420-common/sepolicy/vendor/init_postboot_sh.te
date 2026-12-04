@@ -18,7 +18,14 @@ allow init_postboot_sh { window_service settings_service activity_service conten
 # sysfs/proc post-boot fallbacks (watchdog disarm, zram, cpufreq, gpu, stmfts)
 allow init_postboot_sh proc:file r_file_perms;
 allow init_postboot_sh proc_vm:file rw_file_perms;
+allow init_postboot_sh proc_net:file w_file_perms;
+allow init_postboot_sh proc_page_cluster:file w_file_perms;
+allow init_postboot_sh sysfs:dir r_dir_perms;
 allow init_postboot_sh sysfs:file rw_file_perms;
+allow init_postboot_sh sysfs_block:dir search;
+allow init_postboot_sh sysfs_block:file w_file_perms;
+dontaudit init_postboot_sh sysfs_block:dir add_name;
+dontaudit init_postboot_sh sysfs_block:file create;
 allow init_postboot_sh sysfs_devices_system_cpu:file rw_file_perms;
 allow init_postboot_sh sysfs_devfreq_dir:dir r_dir_perms;
 allow init_postboot_sh sysfs_devfreq:file rw_file_perms;

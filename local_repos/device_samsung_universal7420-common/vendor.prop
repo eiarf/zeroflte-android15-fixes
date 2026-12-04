@@ -38,8 +38,8 @@ ro.hardware.hwcomposer=s6kms
 vendor.hwc.s6kms.crtc_off=1
 ro.opengles.version=196609
 
-# Keystore
-ro.hardware.keystore=mdfpp
+# Keystore (Android 7 keystore.mdfpp.so fails missing X509_REQ_INFO_it; keymaster@3.0 uses SW fallback)
+# ro.hardware.keystore=mdfpp
 
 # Ril
 ro.debug_level=0x494d

@@ -79,6 +79,9 @@ void onClientBinderDied(void* cookie) {
     }
 }
 
+void onClientBinderUnlinked(void* /*cookie*/) {
+}
+
 NfcEvent mapEvent(nfc_event_t evt) {
     switch (evt) {
         case HAL_NFC_OPEN_CPLT_EVT: return NfcEvent::OPEN_CPLT;
@@ -251,8 +254,12 @@ int main() {
     nfc_hal_init();
     aidl::android::hardware::nfc::gDeathRecipient =
             AIBinder_DeathRecipient_new(aidl::android::hardware::nfc::onClientBinderDied);
+    AIBinder_DeathRecipient_setOnUnlinked(
+            aidl::android::hardware::nfc::gDeathRecipient,
+            aidl::android::hardware::nfc::onClientBinderUnlinked);
 
     ABinderProcess_setThreadPoolMaxThreadCount(2);
+    ABinderProcess_startThreadPool();
     auto service = ndk::SharedRefBase::make<aidl::android::hardware::nfc::SecNfcAidl>();
     const std::string instance = std::string(aidl::android::hardware::nfc::INfc::descriptor) + "/default";
     binder_status_t status = AServiceManager_addService(service->asBinder().get(), instance.c_str());

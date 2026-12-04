@@ -329,3 +329,176 @@ python3 /serverhive5/eiarf/zeroflte-fixes/scripts/verify_setup.py
 # 5. Build Full Flashable OTA ZIP RisingOS-Revived Android 17 (Vanilla default: WITH_GMS=false):
 BUILD_TYPE=user WITH_GMS=false CLEAN_MODE=installclean     bash /serverhive5/eiarf/zeroflte-fixes/scripts/build_rom.sh /serverhive5/eiarf/rising17
 ```
+
+---
+
+### Audit Stabilitas `romstab` (`20261130_114451` & `20261130_142122`, `2026-11-30 WIB`) — Issue Baru
+
+Hasil uji `romstab --suite standard` (`2j02m`) dan `bench` AnTuTu V12 + 3D Lite (`21m33s`) pada `06157df6085a9c3c` menyaring **temuan nyata yang perlu diperbaiki di ROM/Kernel** vs **false-positive alat uji**.
+
+#### A. Issue Nyata yang Perlu Diperbaiki (Prioritas Tinggi -> Rendah)
+1. **`gpsd` Crash Loop & Native Crash (CRITICAL):**
+   - **Bukti:** `critical process exited: gpsd` (`7x` saat `camera`), `native_crash:/vendor/bin/hw/gpsd` (`1x` saat `video`), `Service 'gpsd' exited with status 1` (`12x`).
+   - **Akar Masalah / Indikasi:** `gpsd` terkena banyak AVC denial ke `vndservicemanager` (`237x`), `vndbinder_device` (`ioctl/read/write/open/map`), dan `cache_file:lnk_file { read }` (`82x`), ditambah `lhd -> sysfs_bbd:file { write }` (`115x`).
+   - **Aksi:** Tambahkan sepolicy `gpsd` (`vndbinder_use(gpsd)` / `cache_file` / `lhd` `sysfs_bbd`) dan periksa tombstone `/vendor/bin/hw/gpsd` di `runs/20261130_114451_zeroflte/dropbox/`.
+2. **Stabilitas Kamera Beruntun (`Aperture`: `16/25` open):**
+   - **Bukti:** `Camera3-Stream: getBuffer: wait for output buffer return timed out after 8000ms (max_buffers 4)` (`14x`), `TakePictureManagerImpl.abortRequests` (`9x`), dan `CameraServiceExtFactory: dlopen failed: system_ext/lib64/libcsextimpl.so not found`.
+   - **Aksi:** Evaluasi timeout/release buffer `camera` provider saat buka-tutup cepat berulang dan cek apakah `gpsd` restart ikut mengganggu sesi kamera.
+3. **NFC Gagal Menyala (`8/8`) & `INfc` HAL Died:**
+   - **Bukti:** `toggles` melaporkan `nfc 8 gagal`, logcat `HalAidlBinderDied: INfc aidl hal died, exiting procces to restart`, dan AVC `nfc -> nfc_vendor_data_file:dir { search }`.
+   - **Aksi:** Perbaiki izin `nfc_vendor_data_file` dan cek konfigurasi/blob HAL NFC `zeroflte`.
+4. **Kernel DRM `drm_atomic_helper_wait_for_vblanks` Warning (`11x`):**
+   - **Bukti:** `WARNING: CPU: 3 PID: 167 at drivers/gpu/drm/drm_atomic_helper.c:1708 drm_atomic_helper_wait_for_vblanks+0x1e4/0x230` muncul `11x` saat siklus layar nyala/mati (`screen`).
+   - **Aksi:** Audit path atomic commit / panel TE / vblank timeout pada driver display Exynos7420 saat transisi power/blank-unblank.
+5. **Jank Berat pada `systemui_shade` (`78.3%`) & `settings_scroll` (`29.3%`):**
+   - **Bukti:** `systemui_shade` jank `78.3%` (`p90 150 ms`, `p99 400 ms`), `settings_scroll` `29.3%` (`p90 48 ms`).
+   - **Aksi:** Cek HWUI/SurfaceFlinger tuning, blur/efek shade SystemUI, serta interaksi dengan throttling CPU/GPU (`th_status 4` sudah aktif saat `ui_render`).
+6. **Kurva Thermal HAL (`exynos-therm`) & Shutdown `105.0°C` saat Beban Penuh:**
+   - **Bukti:** `exynos-therm` masuk `EMERGENCY (5)` pada `80.0°C` (`cpu` `89°C`, `monkey` `95°C`) dan langsung memicu `THERMAL_STATUS_SHUTDOWN (6)` (`shutdown,thermal`) pada `105.0°C` di menit ke-21 AnTuTu 3D Lite (CPU sudah ter-throttle di `400/800 MHz`, GPU `266 MHz`, baterai `51%` / `3664 mV` / `30.0°C`).
+   - **Aksi:** Tinjau `thermal_info_config.json` / batas throttling CPU+GPU agar pendinginan lebih efektif di `72–90°C` sehingga beban 3D berkepanjangan tidak menembus `105.0°C`.
+7. **SELinux `Permissive` & AVC Denials Sistem/Vendor:**
+   - **Bukti:** `SELinux = Permissive`; selain AVC dari `shell` (`romstab`), terdapat AVC nyata pada `init_postboot_sh`, `system_suspend`, `netd`, `audioserver`, `hal_wifi_default`, `rild`, dan `vendor_init`.
+   - **Aksi:** Lengkapi `sepolicy` untuk domain vendor/sistem tersebut agar siap menuju `Enforcing`.
+8. **App Crash & Linker Error Minor (Prioritas Sedang/Rendah):**
+   - `com.android.deskclock` crash `1x` saat `monkey` (`system_app_crash`), `com.android.contacts` gagal launch `1x`.
+   - Linker error berulang saat boot: `keystore.mdfpp.so` (symbol mismatch), `android.hardware.audio.sounddose-vendor-impl.so`, `libv4a_re.so`, `libstagefrighthw.so`, `libstagefright_softomx_plugin.so`, `libjni_latinimegoogle.so`.
+
+#### B. Temuan `romstab` yang Bukan Bug ROM (Diabaikan / False Positive)
+- `screen` (`gagal nyala 100/100`) & `sleep` (`Layar tidak menyala setelah sleep`): bug parsing `_display_on` pada `romstab` sebelum commit `6bab500` terhadap format `dumpsys display` Android 17.
+- `bench: SKIP` pada `standard`: `3dmark_wildlife_stress` bukan `official_direct` (diperbaiki di `romstab` `6bab500`).
+- AVC `shell -> sysfs` / `sysfs_devfreq` / `qemu_sf_lcd_density_prop` / `input_device`: berasal dari probe `romstab` & `monkey`, bukan penggunaan normal.
+- `vulkan.exynos5.so` & `liboemcrypto.so` (Widevine L3): keterbatasan hardware Mali-T760 / blob vendor yang sudah diketahui.
+
+---
+
+### Hasil Re-Test `romstab --suite standard` (`20261202_205507_zeroflte`, `2026-12-02 20:55–21:46 WIB`) & To-Do List Terbaru
+
+Run `standard` selesai tuntas dalam **`51m25s`** tanpa *thermal shutdown* (`max cpu 85.0°C`, `max battery 25.1°C`, baterai akhir `79%`), dengan **`launch` PASS**, **`rotation` PASS (`40/40`)**, dan **`screen` (`50/50` nyala/mati `0` gagal)**.
+
+#### Pembaruan Temuan & To-Do List ROM/Kernel (Gabungan `20261130` + `20261202`)
+1. **[CRITICAL - BARU] `anr:com.android.systemui` saat Reboot (`1x`):**
+   - **Bukti:** `12-02 21:46:09.776` (`runs/20261202_205507_zeroflte/dropbox/reboot_system_app_anr.txt`), disertai `systemui_shade` jank `82.0%` (`p90 133ms`, `p99 250ms`) pada `ui_render`.
+   - **To-Do:** Periksa stacktrace ANR SystemUI di `dropbox/reboot_system_app_anr.txt` dan optimalkan rendering/blur SystemUI shade agar tidak stutter saat boot/throttling.
+2. **[CRITICAL] `gpsd` Native Crash & AVC Denials:**
+   - **Bukti:** `native_crash:/vendor/bin/hw/gpsd` (`1x` saat `bench`, `dropbox/bench_SYSTEM_TOMBSTONE.txt`), `gpsd -> vndservicemanager:binder { call }` (`273x`), `gpsd -> vndbinder_device:chr_file { ioctl }` (`252x`), `gpsd -> cache_file:lnk_file { read }` (`22x`), `lhd -> sysfs_bbd:file { write }` (`32x`).
+   - **To-Do:** Tambahkan sepolicy `gpsd`/`lhd` dan simbolisasi tombstone `gpsd`.
+3. **[HIGH] Kalibrasi Thermal HAL (`exynos-therm`) & `thermal_loop`:**
+   - **Bukti:** `exynos-therm` memicu `THERMAL_STATUS_EMERGENCY (5)` sudah di **`80.0°C`** (`[58, 62, 66, 72, 80, 105]`), sehingga `camera` (`5/20`), `video`, `thermal_loop` (`3/6`), `cpu` (`18s`), `bench` (`antutu`), dan `monkey` semua terkena `EARLY-STOP`.
+   - **To-Do:** Evaluasi ambang `thermal_info_config.json` (apakah `EMERGENCY=80°C` terlalu rendah untuk Exynos 7420 atau throttling `66–80°C` perlu lebih bertahap agar tidak cepat menembus `80°C`/`105°C`).
+4. **[HIGH] SELinux `Permissive` -> `Enforcing` (`81` unique AVC):**
+   - **To-Do:** Lengkapi rule untuk domain sistem/vendor nyata (`gpsd`, `lhd`, `nfc`, `system_suspend`, `netd`, `init_postboot_sh`, `audioserver`, `hal_wifi_default`, `rild`, `vendor_init`).
+5. **[MEDIUM] NFC Gagal Menyala (`6/6`) & `INfc` HAL Died:**
+   - **To-Do:** Perbaiki izin `nfc_vendor_data_file` dan cek konfigurasi/blob HAL NFC `zeroflte`.
+6. **[MEDIUM] Kernel DRM `drm_atomic_helper_wait_for_vblanks` Warning (`7x` di `screen`, `1x` di `sleep`):**
+   - **To-Do:** Audit path atomic commit / TE / vblank timeout display Exynos 7420 saat blank/unblank.
+7. **[LOW] Linker Error Boot (`3/3` reboot) & LMK (`3` kill di `18` app):**
+   - **To-Do:** Bersihkan/shim `keystore.mdfpp.so`, `sounddose-vendor-impl.so`, `libv4a_re.so`, `libstagefrighthw.so`, `libstagefright_softomx_plugin.so`, `libcsextimpl.so`, `libjni_latinimegoogle.so`, serta pantau tuning LMK/ZRAM untuk RAM 3 GB (`MemAvailable min 915 MB`, `14/18` retensi).
+
+---
+
+### Hasil Re-Test `romstab` Update `46a2700` (`--max-th-status 6 --max-cpu-temp 94`, `2026-12-02 22:21–23:32 WIB`)
+
+Uji lanjutan memakai `romstab` commit `46a2700` (`runs/20261202_222120_zeroflte` bagian awal + `runs/20261202_224250_zeroflte` bagian lanjutan):
+- **Hasil Uji Sistem:** `launch` PASS, `rotation` PASS (`40/40`), `screen` (`50/50` nyala/mati `0` gagal), `thermal_loop` tuntas `8/8` loop (`stability 90.4%`, max `80.0°C`), `cpu` tuntas `4m30s` (max `83.0°C`), `monkey` tuntas `20.000/20.000` event (max `90.0°C`), `sleep` `15m` (`drop -2%`), `reboot` `3/3` OK (`76–83s`). Tidak ada *thermal shutdown*; baterai stabil (`82%` → `78%`, `25.1°C`).
+
+#### Tambahan To-Do List Baru (ROM/Kernel & `romstab`)
+1. **[CRITICAL - BARU] `java_crash:com.android.systemui` (`1x`) saat `monkey`:**
+   - **Bukti:** `12-02 23:03:54.496` (`runs/20261202_224250_zeroflte/dropbox/monkey_system_app_crash.txt`) — `SystemUI` crash & restart (`PID` berubah), disertai crash pada `com.android.deskclock` dan `org.lineageos.etar`.
+   - **To-Do:** Analisis stacktrace `monkey_system_app_crash.txt` untuk memperbaiki crash SystemUI.
+2. **[HIGH - BARU] Lonjakan Memori Kamera & Drop USB `dwc3` pada Siklus Cepat (`20x`):**
+   - **Bukti:** Pada `camera` (`20261202_222120_zeroflte`), `MemAvailable` turun drastis `1518 MB` → `522 MB` dalam 10 detik (`7/12` open), disertai reset gadget USB `dwc3 15400000.usb` (`device offline > 30s`, tanpa reboot).
+   - **To-Do:** Periksa leak/retensi buffer pada `Aperture` / camera HAL provider saat siklus buka-tutup cepat.
+3. **[TOOLING - `romstab`] Auto-recover `adb` & Kalibrasi `antutu.json`:**
+   - **To-Do (`romstab`):** (a) Tambahkan `adb reconnect` / restart server sebelum menandai `device_lost` jika USB gadget reset sesaat; (b) Kalibrasi ulang step 4 di `romstab/flows/antutu.json` (`elemen any='(?i)^(test|test now|install&test|start test|run|start)$' tidak ditemukan`).
+4. **[HIGH - BARU / UX] Kamera Lambat Dibuka (*Cold-Open Latency*):**
+   - **Gejala:** User merasakan waktu buka kamera cukup lama (harus menunggu sebelum viewfinder/fungsi kamera siap), sejalan dengan temuan `romstab` (`Camera3-Stream: getBuffer` timeout `8000ms`, `TakePictureManagerImpl.abortRequests`, `7/12` open di siklus cepat, `MemAvailable` turun `1518 -> 522 MB`, dan `libcsextimpl.so not found`).
+   - **To-Do:** Audit & percepat alur inisialisasi driver/HAL kamera (`fimc-is` / companion sensor power-up, pre-warm / lazy init `camera.provider`, pengurangan timeout/alokasi buffer berlebih) agar kamera langsung siap tanpa jeda tunggu lama.
+
+---
+
+### Handoff & Konteks untuk AI Refinement Selanjutnya (Anti Trial-and-Error)
+
+1. **Keputusan Base Kernel & Referensi Eksternal:**
+   - **TETAP gunakan base project ini (`RisingOS-Revived Android 17` + `Linux 6.6.144 LTS`, repo `eiarf/zeroflte-android15-fixes` branch `rising-17`, server `/serverhive5/eiarf/zeroflte-fixes` & `/serverhive5/eiarf/rising17`).**
+   - **JANGAN pindah ke `farovitus/SM_G92X` branch `android17-6.18`** (`6.18.33`): sudah diverifikasi pada `2026-12-02` bahwa branch `6.18` tsb masih GKI mentah tanpa `exynos7420-zeroflte.dts`. Namun branch **`lineage-22.2-android15-6.6`** di `farovitus/SM_G92X` boleh dijadikan referensi *cherry-pick* (khususnya commit `drm/exynos: decon7` *TE watchdog* & *idle output for sleep*, `stmfts`, dan `ssp_sensors`).
+2. **Lokasi Log, Tombstone, & ANR Lokal di PC (Langsung Analisis Tanpa Sentuh HP):**
+   - `C:\Users\Angger\.gemini\antigravity\scratch\romstab\runs\20261130_114451_zeroflte\` (`standard` penuh awal)
+   - `C:\Users\Angger\.gemini\antigravity\scratch\romstab\runs\20261202_205507_zeroflte\` (`standard` `51m`; berisi `dropbox\reboot_system_app_anr.txt` & `dropbox\bench_SYSTEM_TOMBSTONE.txt`)
+   - `C:\Users\Angger\.gemini\antigravity\scratch\romstab\runs\20261202_222120_zeroflte\` (`sanity`→`camera`; lonjakan memori kamera & reset `dwc3`)
+   - `C:\Users\Angger\.gemini\antigravity\scratch\romstab\runs\20261202_224250_zeroflte\` (`memory`→`sanity` dengan flag `46a2700`; berisi `dropbox\monkey_system_app_crash.txt`, `dropbox\thermal_loop_SYSTEM_TOMBSTONE.txt`, `dropbox\reboot_SYSTEM_TOMBSTONE.txt`)
+3. **Catatan Perilaku Hardware/ROM yang Sudah Terkonfirmasi:**
+   - **Thermal HAL (`exynos-therm`):** Threshold aktif `[NaN, 58.0, 62.0, 66.0, 72.0, 80.0, 105.0]` (`EMERGENCY=80.0°C`, `SHUTDOWN=105.0°C` / `shutdown,thermal`). Saat menguji dengan `romstab` di `zeroflte`, wajib pakai `--max-th-status 6 --max-cpu-temp 94` (agar tes tidak terhenti prematur di `80°C` tapi tetap aman jauh di bawah `105°C`) dan baterai awal `> 60%`.
+   - **Off-mode charging UI:** Saat HP mati dan dicas, hanya muncul logo petir bootloader lalu layar redup tanpa angka `%` (pengisian hardware tetap berjalan normal; bug ada di integrasi `charger` AOSP vs `sec-battery-compat`).
+   - **Insiden Idle Reboot (`2026-11-30 21:22 WIB`):** Pernah terjadi `SWRESET` (`RST_STAT=0x20000000`, `recovery set!(0x80000)`) ke TWRP saat HP ditinggal ngecas/idle (log kernel Android tertimpa TWRP). Perlu tetap dipantau pada uji idle panjang.
+   - **Skor Baseline Saat Ini:** Stabilitas `7.5/10`, Smoothness `7.0/10`, Bug-Free `6.0/10`, Overall `7.5/10` (target refinement: `>= 8.5–9/10`).
+4. **Urutan Kerja yang Disarankan untuk AI Selanjutnya:**
+   - **Tahap 1 (Offline Patch di Repo, tanpa build dulu):** Baca crash dumps `dropbox/` di atas → tulis `sepolicy/vendor/` (`gpsd.te`, `lhd.te`, `nfc.te`, `system_suspend.te`, `netd.te`, `init_postboot_sh.te`, `audioserver.te`, `hal_wifi_default.te`, `rild.te`, `vendor_init.te`), kalibrasi `thermal_info_config.json`, bersihkan linker error boot (`audio_effects.xml` / `v4a` / `sounddose` / `stagefright` / `LatinIME`), siapkan fix `SystemUI` shade jank & ANR/crash, serta optimasi cold-open & memory leak kamera.
+   - **Tahap 2 (Referensi Kernel `6.6`):** Audit commit `decon7` di `farovitus/SM_G92X` (`lineage-22.2-android15-6.6`) untuk mengatasi `drm_atomic_helper_wait_for_vblanks` warning.
+   - **Tahap 3 (Build, Flash, & Verifikasi):** Jalankan 5 langkah build (`server_sync_and_setup.sh`, `build_kernel_linux.sh`, `rsync`, `verify_setup.py`, `build_rom.sh`), flash ke `06157df6085a9c3c`, lalu verifikasi ulang dengan `romstab --suite standard --auto-fetch --max-th-status 6 --max-cpu-temp 94`. Jika seluruh AVC kritis sudah bersih, barulah aktifkan `SELinux Enforcing`.
+
+---
+
+### Persiapan Offline Build `user` + SELinux Enforcing (`2026-12-03`, Tahap 1 & Tahap 2 Selesai)
+
+Seluruh persiapan *source*, *sepolicy*, *shim*, HAL, *overlay/powerhint*, patch framework, dan patch kernel untuk target build **`BUILD_TYPE=user` + SELinux Enforcing** telah disiapkan secara offline di repo `C:\Users\Angger\.gemini\antigravity\scratch\zeroflte-fixes` (branch `rising-17`) berdasarkan analisis langsung log/dropbox `romstab` (`20261130_114451`, `20261202_205507`, `20261202_222120`, `20261202_224250`):
+
+#### 1. Aktivasi SELinux Enforcing & Target `user` Build
+- **Hapus override Permissive:** Menghapus `patches/system/core/0001-init-selinux-permissive-for-universal7420.patch` dan menghapus registrasinya di `scripts/apply_patches.sh` (init tidak lagi memaksakan `IsEnforcing() = false`). `scripts/build_rom.sh` tetap menargetkan default `BUILD_TYPE=user`.
+- **Aturan SELinux `local_repos/device_samsung_universal7420-common/sepolicy/vendor/`:**
+  - `property.te`, `property_contexts`, `vendor_init.te`, `gpsd.te`: Memetakan `ro.gps.chip.vendor` menjadi `vendor_gps_prop` (`set_prop` untuk `vendor_init`, `get_prop` untuk `gpsd`), menambahkan `set_prop(vendor_init, vendor_codec2_prop)` yang sebelumnya tertinggal, serta menambahkan izin `gps_data_file` (`create_dir_perms`, `file { getattr unlink }`) dan `media_userdir_file:dir getattr` untuk `init.gps.rc` / `restorecon_recursive`, serta `gpsd -> cache_file:lnk_file read`.
+  - `lhd.te`: Menambahkan `sysfs_bbd` (`dir search`, `file rw_file_perms`) agar write ke node `/sys/devices/platform/bbd.0/debug` berjalan normal saat enforcing.
+  - `genfs_contexts`: Melabeli `/devices/platform/soc@0/soc@0:vfsspi/wakeup` sebagai `sysfs_wakeup` sehingga `system_suspend` membaca wakeup source VFS7XXX tanpa izin `sysfs` generik.
+  - `nfc.te`: Menambahkan `allow nfc nfc_vendor_data_file:dir search;`.
+  - `init_postboot_sh.te` & `ramdisk/bin/init.postboot.sh`: Menambahkan izin `sysfs:dir r_dir_perms`, `proc_net:file w_file_perms`, `proc_page_cluster:file w_file_perms`, `sysfs_block:{dir search, file w_file_perms}` (`dontaudit` untuk probe `O_CREAT` pada `dir add_name` / `file create`), serta guard `[ -e /sys/block/sda/queue/iostats ]` di `init.postboot.sh`.
+  - `netd.te`, `audioserver.te`, `hal_wifi_default.te`, `rild.te`, `system_server.te`, `platform_app.te`, `priv_app.te`, `kernel.te`, & `toolbox.te` (baru): Menutup seluruh AVC sistem/vendor nyata dari log `20261130` & `20261202` (`netd` `proc_net` `globalAlert`, `audioserver` `vendor_default_prop`, `hal_wifi_default` `persist_vendor_debug_wifi_prop`, `rild` `default_prop`, `system_server` `binderfs_logs_transactions` + `priv_app:process setsched` + `shell:unix_stream_socket getopt`, `platform_app` `bluetooth_finder_prop`, `priv_app` `servicemanager:service_manager list`, `kernel` `capability net_bind_service`, dan `dontaudit toolbox adb_data_file:dir search`).
+
+#### 2. Perbaikan Crash `gpsd` (`/dev/vndbinder` & `libsensor-mod.so`)
+- **Akar Masalah:** `libsensor-mod.so` memanggil `SensorManager::getInstanceForPackage` -> `assertStateLocked()` -> `IServiceManager::waitForService("sensorservice")` ke `/dev/vndbinder` (padahal `sensorservice` ada di `/dev/binder`), sehingga `sensor_shim.cpp` terjebak loop retry 60 detik, memicu timeout `Sensors.SM` + `ASSERT in sensors_ndk.cpp:576: ASSERT(active_sensors)`, lalu `SIGABRT` (`getService(SensorService) NULL`).
+- **Solusi (`libshims/sensor_shim/sensor_shim.cpp`):** Disassembly `gpsd` mengonfirmasi `gpsd` memanggil `getInstanceForPackage`, `getSensorList`, `getDefaultSensor`, `createEventQueue(String8, int)` (via AAPCS64 `x8` indirect struct return), dan `SensorEventQueue::getFd()` (yang tidak melakukan null-check). `sensor_shim.cpp` sekarang menyediakan dummy `SensorManager` lokal dengan 0 sensor, `FakeEventQueueSp` (layout `sp<SensorEventQueue>`), dan `eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC)` untuk `getFd()` — menghilangkan stall 60 detik, crash `SIGABRT`, serta denial `/dev/vndbinder` & `vndservicemanager` sekaligus.
+
+#### 3. Klarifikasi & Perbaikan NFC, Thermal HAL, dan Boot Linker Warnings
+- **NFC (`hardware/nfc/nfc_service.cpp` + klarifikasi log `20261202_205507`):**
+  - Verifikasi `logcat.txt` memastikan `HalAidlBinderDied` pada `21:44:41.239` terjadi saat proses `adb reboot` (`McDaemon` menerima Signal 15), sedangkan saat cold boot `NfcAidlExynos` sukses menginisialisasi `S3FWRN5P` (`nfc_hal_open() -> 0`, `nfc_hal_core_initialized() -> 0`, `eventCallback(evt=2, status=0)`). Error `svc nfc enable` (`6/6`) di `romstab` berasal dari `SecurityException` UID shell (`2000`) pada `NfcCommand` Android 17.
+  - Perbaikan tetap ditambahkan pada `hardware/nfc/nfc_service.cpp` (`ABinderProcess_startThreadPool()` sebelum `AServiceManager_addService` + `AIBinder_DeathRecipient_setOnUnlinked`) dan `nfc.te` (`nfc_vendor_data_file:dir search`).
+- **Thermal HAL (`local_repos/device_samsung_zeroflte/configs/thermal/thermal_info_config.json`):** Mengalibrasi `exynos-therm` `HotThreshold` dari `["NAN", 58.0, 62.0, 66.0, 72.0, 80.0, 105.0]` ke `["NAN", 62.0, 68.0, 76.0, 84.0, 94.0, 105.0]` (throttling DVFS kernel `0019` tetap bekerja di `58/62/66/72/80/90°C`, namun Android Thermal HAL tidak memicu `CRITICAL`/`EMERGENCY` prematur sebelum `84°C`/`94°C`, dengan proteksi shutdown tetap `105.0°C`).
+- **Boot Linker Errors:** Menonaktifkan `ro.hardware.keystore=mdfpp` di `local_repos/device_samsung_universal7420-common/vendor.prop` (menghilangkan kegagalan `dlopen` `X509_REQ_INFO_it` pada `keystore.mdfpp.so` yang tidak pernah terpakai karena `keymaster@3.0` memakai software fallback). Untuk `libv4a_re.so`, `RisingOS` `EffectsFactory.c` memang mencoba path `/vendor/lib64/soundfx/` sebelum `/vendor/lib/soundfx/` pada `audiohalservice` 32-bit dan sudah sukses memuat `/vendor/lib/soundfx/libv4a_re.so`.
+
+#### 4. Perbaikan `SystemUI` Crash, Interaksi Shade, & Kamera HAL
+- **`SystemUI` Crash (`patches/frameworks/base/0002-systemui-guard-missing-wallpaper-picker-intent.patch`):** Di `20261202_224250`, menekan shortcut kunci layar memanggil `WallpaperPickerIntentUtils.getIntent(context, LAUNCH_SOURCE_KEYGUARD)` yang memaksa `setPackage("com.android.wallpaper")` (tidak terpasang di build Vanilla) tanpa `resolveActivity()`, memicu `ActivityNotFoundException`. Patch baru ini menambahkan fallback ke intent `ACTION_SET_WALLPAPER` umum di `WallpaperPickerIntentUtils.kt` serta pengecekan `resolveActivity()` aman di `KeyguardSettingsViewBinder.kt`, dan telah didaftarkan di `scripts/apply_patches.sh`.
+- **Interaksi Shade (`configs/power/powerhint.json`):** Menambahkan node `CPULittleClusterMinFreq = 800000` (durasi `120 ms`) pada hint `INTERACTION` bersama `TAUClampBoost=40` dan `GPUMinFreq=350MHz` untuk mengurangi drop frame tarikan shade tanpa memanaskan cluster besar A57.
+- **Kamera HAL (`hardware/camera/camera_device.cpp`, `soft_isp.h`, `soft_isp.cpp`):**
+  - Mode full-res (`switchedToFull`) memakai `2` buffer V4L2 (`startStream(..., 2)`, hemat ~32 MB CMA) dan skip `2` frame transisi, serta memeriksa `flushing_ || stopWorker_` di dalam loop flash-metering, sebelum `startStream(full)`, loop skip frame, dan sebelum me-restart stream preview (`memangkas flush() dari ~10 detik menjadi < 300 ms`).
+  - `SoftIsp::writeJpeg()` memakai jalur salin langsung 1:1 tanpa interpolasi bilinear float pada crop 1:1 (`16 MP`), membebaskan buffer `yPlane`/`cbPlane`/`crPlane` (~48 MB) sebelum `libjpeg`, dan `SoftIsp::releaseScratchBuffers()` membebaskan buffer `cachedRaw_`/`previewRgb_` (~32 MB+) segera sesudah capture full-res maupun saat `close()`.
+
+#### 5. Patch Kernel `decon7` (`0027-drm-exynos-serialize-vblank-wait-before-crtc-disable.patch`)
+- **Akar Masalah:** Audit `eiarf/SM_G92X` (`drivers/gpu/drm/exynos/exynos_drm_fb.c` & `drivers/gpu/drm/drm_atomic_helper.c`) menunjukkan `drm_atomic_helper_commit_tail_rpm` memanggil `drm_atomic_helper_commit_hw_done()` sebelum `drm_atomic_helper_wait_for_vblanks()`. Saat layar dimatikan (`drmModeSetCrtc(..., 0)` dari HWC), commit penonaktifan CRTC langsung menjalankan `drm_crtc_vblank_off()` dan `decon_te_stop()` sementara commit `page_flip` sebelumnya masih menunggu `vblank` -> memicu timeout `100 ms` (`[CRTC:38:crtc-0] vblank wait timed out`) ~88 ms setelah `vendor.touch.inhibit=1`.
+- **Solusi (`0027`):** Menambahkan `exynos_atomic_commit_tail()` di `exynos_drm_fb.c` yang menjalankan `drm_atomic_helper_wait_for_vblanks()` sebelum `drm_atomic_helper_commit_hw_done()`, memastikan commit aktif menerima vblank sebelum penonaktifan CRTC dapat mematikan vblank/TE.
+
+#### 6. Status Verifikasi Offline Saat Ini
+- `python scripts/verify_setup.py` di `C:\Users\Angger\.gemini\antigravity\scratch\zeroflte-fixes`: **ALL VERIFICATION CHECKS PASSED (0 failures)** (45 file patch berformat LF + unified diff, 83 modul Soong/Make bebas duplikat, JSON/XML/shell/Python valid).
+- **Siap untuk tahap server saat akses SSH diberikan:**
+  1. Sinkronkan `C:\Users\Angger\.gemini\antigravity\scratch\zeroflte-fixes` ke server (`/serverhive5/eiarf/zeroflte-fixes`),
+  2. Jalankan `INIT_ONLY=1 bash scripts/server_sync_and_setup.sh`, `bash scripts/build_kernel_linux.sh` (termasuk patch `0027`), `rsync prebuilt/`, `python3 scripts/verify_setup.py`, dan `BUILD_TYPE=user WITH_GMS=false CLEAN_MODE=installclean bash scripts/build_rom.sh`.
+  3. Verifikasi `precompiled_sepolicy` lolos compile tanpa `neverallow` baru, flash OTA, dan uji `romstab` + `getenforce` (`Enforcing`).
+
+### Tahap Build Server, Unduh, Flash & Verifikasi `user` + SELinux Enforcing (`2026-12-04`)
+- **Sinkronisasi & Manifest Server (`waffle.serverhive.in`):**
+  - Menghapus `/serverhive5/eiarf/dumbos-15` (sesuai instruksi; `dumbos-14` dipertahankan).
+  - Memperbaiki manifest `manifests/zeroflte_rising17.xml`: mengganti repo `Evolution-X/packages_resources_apps` yang tidak tersedia dengan `crdroidandroid/android_packages_resources_apps` (`revision="16.0"`) untuk dependensi `com.crdroid.apps.resources`.
+  - Kompilasi kernel Linux `6.6.144` + SukiSU-Nova + patch `0001..0027` (`exynos_atomic_commit_tail` decon7) selesai bersih (`Image` & `dt.img` terpasang di `prebuilt/`).
+- **Build ROM (`lineage_zeroflte-user`, `WITH_GMS=false`, SELinux Enforcing):**
+  - Selesai sukses (`rc=0`) dalam `26:57` pada server.
+  - Verifikasi ukuran `/system` raw ext4 (`guideline.md`): **`2979.3 MiB / 2979.3 MiB max` (`3124019200 / 3124019200` bytes)** — lolos batas ketat `<= 3124019200` bytes.
+  - Artefak utama diunduh & diverifikasi SHA-256 ke `D:\Custom Rom's Stuff\Project Custom Rom Samsung Galaxy S6 Flat (zeroflte)\build fix\`:
+    - `RisingOS-9-261203-2001-VANILLA-COMMUNITY-zeroflte-ota.zip` (`1,455,404,570` bytes, SHA-256 `2578b0d5ab4b3f7e863b49de5b17d2055f6c2bdc837917c0db88671584054b6a`)
+    - `boot.img` (`26,130,448` bytes, SHA-256 `4a03133a5d626226588e2002f3d3dff8846d1f61b603c25bf0b7e5105551244a`)
+    - `recovery.img` (`35,125,264` bytes, SHA-256 `8ddc221bfafa680f248c0d1253e98fd96794396914df2be6d4c02f28eea0fcac`)
+- **Flash & Verifikasi On-Device (`06157df6085a9c3c` / `SM-G920F`):**
+  - Di-flash melalui TWRP `3.7.0_9-2-fakeman` (`adb -s 06157df6085a9c3c sideload ...`): `Updater process ended with RC=0` (`Install took 267 second(s)`, `bytes_written_SYSTEM: 2885599232`, `resize2fs` ke `947200` blok 4K).
+  - Hasil verifikasi boot Android pasca-flash:
+    - `sys.boot_completed`: `1`
+    - `getenforce`: **`Enforcing`**
+    - `ro.build.type`: **`user`**
+    - `ro.build.display.id`: `CP2A.260605.016` (`Thu Dec 3 19:57:43 UTC 2026`)
+    - `uname -a`: `Linux localhost 6.6.144-4k-gbfc9ce877041-dirty #1 SMP PREEMPT Thu Dec 3 19:25:28 UTC 2026 aarch64 Toybox`
+    - Layanan inti (`system_server`, `surfaceflinger`, `com.android.systemui`, `gpsd`, `android.hardware.nfc-service.exynos7420`, `com.android.nfc`, `cameraserver`, `android.hardware.camera.provider-V3-service`) aktif normal dan `logcat -b crash -d -t 30` bersih (0 crash).

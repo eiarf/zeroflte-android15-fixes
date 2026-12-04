@@ -636,6 +636,18 @@ void SoftIsp::runParallel(int32_t height, const std::function<void(int32_t, int3
     jobFn_ = nullptr;
 }
 
+void SoftIsp::releaseScratchBuffers() {
+    cachedRaw_.clear();
+    cachedRaw_.shrink_to_fit();
+    previewRgb_.clear();
+    previewRgb_.shrink_to_fit();
+    stagedW_ = 0;
+    demosaicSrc_ = nullptr;
+    cachedCellW_ = 0;
+    cachedCellH_ = 0;
+    demosaicValid_ = false;
+}
+
 const uint16_t* SoftIsp::stageRaw(const uint16_t* raw, int32_t rawW, int32_t rawH,
                                   int32_t rawStrideBytes) {
     if (!raw || rawW <= 0 || rawH <= 0 || rawStrideBytes < rawW * 2) return nullptr;
@@ -1206,37 +1218,54 @@ bool SoftIsp::writeJpeg(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t
     linRaw.shrink_to_fit();
 
     std::vector<uint8_t> rgb(static_cast<size_t>(w) * h * 3);
-    const float stepX = cropW / std::max(1, w);
-    const float stepY = cropH / std::max(1, h);
-    runParallel(h, [&](int32_t dy0, int32_t dy1) {
-        for (int32_t dy = dy0; dy < dy1; ++dy) {
-            const float fy = (cropY + (dy + 0.5f) * stepY) - static_cast<float>(srcY0) - 0.5f;
-            const int32_t iy0 = std::clamp(static_cast<int32_t>(std::floor(fy)), 0, boxH - 2);
-            const int32_t iy1 = iy0 + 1;
-            const int32_t wy1 = std::clamp(static_cast<int32_t>((fy - iy0) * 256.0f + 0.5f), 0, 256);
-            const int32_t wy0 = 256 - wy1;
-            const uint8_t* r0 = boxRgb.data() + static_cast<size_t>(iy0) * boxW * 3;
-            const uint8_t* r1 = boxRgb.data() + static_cast<size_t>(iy1) * boxW * 3;
-            uint8_t* dRow = rgb.data() + static_cast<size_t>(dy) * w * 3;
+    const bool directCopy1to1 = (std::abs(cropW - static_cast<float>(w)) < 0.05f &&
+                                 std::abs(cropH - static_cast<float>(h)) < 0.05f &&
+                                 boxW >= w && boxH >= h);
+    if (directCopy1to1) {
+        const int32_t offX = std::clamp(static_cast<int32_t>(std::lround(cropX)) - srcX0, 0, boxW - w);
+        const int32_t offY = std::clamp(static_cast<int32_t>(std::lround(cropY)) - srcY0, 0, boxH - h);
+        const size_t rowBytes = static_cast<size_t>(w) * 3;
+        runParallel(h, [&](int32_t dy0, int32_t dy1) {
+            for (int32_t dy = dy0; dy < dy1; ++dy) {
+                const uint8_t* sRow = boxRgb.data() +
+                    (static_cast<size_t>(offY + dy) * boxW + offX) * 3;
+                uint8_t* dRow = rgb.data() + static_cast<size_t>(dy) * w * 3;
+                std::memcpy(dRow, sRow, rowBytes);
+            }
+        });
+    } else {
+        const float stepX = cropW / std::max(1, w);
+        const float stepY = cropH / std::max(1, h);
+        runParallel(h, [&](int32_t dy0, int32_t dy1) {
+            for (int32_t dy = dy0; dy < dy1; ++dy) {
+                const float fy = (cropY + (dy + 0.5f) * stepY) - static_cast<float>(srcY0) - 0.5f;
+                const int32_t iy0 = std::clamp(static_cast<int32_t>(std::floor(fy)), 0, boxH - 2);
+                const int32_t iy1 = iy0 + 1;
+                const int32_t wy1 = std::clamp(static_cast<int32_t>((fy - iy0) * 256.0f + 0.5f), 0, 256);
+                const int32_t wy0 = 256 - wy1;
+                const uint8_t* r0 = boxRgb.data() + static_cast<size_t>(iy0) * boxW * 3;
+                const uint8_t* r1 = boxRgb.data() + static_cast<size_t>(iy1) * boxW * 3;
+                uint8_t* dRow = rgb.data() + static_cast<size_t>(dy) * w * 3;
 
-            for (int32_t dx = 0; dx < w; ++dx) {
-                const float fx = (cropX + (dx + 0.5f) * stepX) - static_cast<float>(srcX0) - 0.5f;
-                const int32_t ix0 = std::clamp(static_cast<int32_t>(std::floor(fx)), 0, boxW - 2);
-                const int32_t ix1 = ix0 + 1;
-                const int32_t wx1 = std::clamp(static_cast<int32_t>((fx - ix0) * 256.0f + 0.5f), 0, 256);
-                const int32_t wx0 = 256 - wx1;
-                const int32_t w00 = (wx0 * wy0) >> 8;
-                const int32_t w10 = (wx1 * wy0) >> 8;
-                const int32_t w01 = (wx0 * wy1) >> 8;
-                const int32_t w11 = 256 - w00 - w10 - w01;
-                for (int c = 0; c < 3; ++c) {
-                    int val = (r0[ix0 * 3 + c] * w00 + r0[ix1 * 3 + c] * w10 +
-                               r1[ix0 * 3 + c] * w01 + r1[ix1 * 3 + c] * w11 + 128) >> 8;
-                    dRow[dx * 3 + c] = clampU8(val);
+                for (int32_t dx = 0; dx < w; ++dx) {
+                    const float fx = (cropX + (dx + 0.5f) * stepX) - static_cast<float>(srcX0) - 0.5f;
+                    const int32_t ix0 = std::clamp(static_cast<int32_t>(std::floor(fx)), 0, boxW - 2);
+                    const int32_t ix1 = ix0 + 1;
+                    const int32_t wx1 = std::clamp(static_cast<int32_t>((fx - ix0) * 256.0f + 0.5f), 0, 256);
+                    const int32_t wx0 = 256 - wx1;
+                    const int32_t w00 = (wx0 * wy0) >> 8;
+                    const int32_t w10 = (wx1 * wy0) >> 8;
+                    const int32_t w01 = (wx0 * wy1) >> 8;
+                    const int32_t w11 = 256 - w00 - w10 - w01;
+                    for (int c = 0; c < 3; ++c) {
+                        int val = (r0[ix0 * 3 + c] * w00 + r0[ix1 * 3 + c] * w10 +
+                                   r1[ix0 * 3 + c] * w01 + r1[ix1 * 3 + c] * w11 + 128) >> 8;
+                        dRow[dx * 3 + c] = clampU8(val);
+                    }
                 }
             }
-        }
-    });
+        });
+    }
     boxRgb.clear();
     boxRgb.shrink_to_fit();
 
@@ -1321,6 +1350,12 @@ bool SoftIsp::writeJpeg(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t
             }
         }
     });
+    yPlane.clear();
+    yPlane.shrink_to_fit();
+    cbPlane.clear();
+    cbPlane.shrink_to_fit();
+    crPlane.clear();
+    crPlane.shrink_to_fit();
 
     using ::aidl::android::hardware::camera::device::CameraBlob;
     using ::aidl::android::hardware::camera::device::CameraBlobId;

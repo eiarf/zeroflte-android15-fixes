@@ -6,11 +6,13 @@ allow lhd {
 }:dir search;
 
 allow lhd {
+    sysfs_bbd
     sysfs_lhd
     sysfs_sec_sensorhub
 }:dir search;
 
 allow lhd {
+    sysfs_bbd
     sysfs_lhd
     sysfs_sec_sensorhub
     sysfs
