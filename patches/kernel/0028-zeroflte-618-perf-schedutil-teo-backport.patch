@@ -1,0 +1,264 @@
+diff --git a/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi b/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
+index 106a1cc..b02d47f 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
+@@ -8,32 +8,32 @@
+ 
+ trips {
+ 	cpu_alert0: cpu-alert-0 {
+-		temperature = <58000>; /* millicelsius */
++		temperature = <68000>; /* millicelsius */
+ 		hysteresis = <4000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert1: cpu-alert-1 {
+-		temperature = <62000>; /* millicelsius */
++		temperature = <74000>; /* millicelsius */
+ 		hysteresis = <4000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert2: cpu-alert-2 {
+-		temperature = <66000>; /* millicelsius */
++		temperature = <80000>; /* millicelsius */
+ 		hysteresis = <4000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert3: cpu-alert-3 {
+-		temperature = <72000>; /* millicelsius */
++		temperature = <85000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert4: cpu-alert-4 {
+-		temperature = <80000>; /* millicelsius */
++		temperature = <90000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert5: cpu-alert-5 {
+-		temperature = <90000>; /* millicelsius */
++		temperature = <95000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+diff --git a/arch/arm64/boot/dts/exynos/exynos7.dtsi b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+index 2fa7eb4..b63e39f 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+@@ -1569,55 +1569,50 @@
+ 
+ 			cooling-maps {
+ 				map0 {
+-					/* 58 C: A57 1200 MHz, GPU 420 MHz */
++					/* 68 C: A57 1600 MHz (smooth thermal step, GPU untouched) */
+ 					trip = <&cpu_alert0>;
+-					cooling-device = <&cpu_atlas0 6 6>,
+-						 <&cpu_atlas1 6 6>,
+-						 <&cpu_atlas2 6 6>,
+-						 <&cpu_atlas3 6 6>,
+-						 <&gpu 3 3>;
++					cooling-device = <&cpu_atlas0 2 2>,
++						 <&cpu_atlas1 2 2>,
++						 <&cpu_atlas2 2 2>,
++						 <&cpu_atlas3 2 2>;
+ 				};
+ 				map1 {
+-					/* 62 C: A57 800 MHz, A53 1400 MHz, GPU 350 MHz */
++					/* 74 C: A57 1400 MHz, GPU 600 MHz */
+ 					trip = <&cpu_alert1>;
+-					cooling-device = <&cpu_atlas0 10 10>,
+-						 <&cpu_atlas1 10 10>,
+-						 <&cpu_atlas2 10 10>,
+-						 <&cpu_atlas3 10 10>,
++					cooling-device = <&cpu_atlas0 4 4>,
++						 <&cpu_atlas1 4 4>,
++						 <&cpu_atlas2 4 4>,
++						 <&cpu_atlas3 4 4>,
++						 <&gpu 1 1>;
++				};
++				map2 {
++					/* 80 C: A57 1100 MHz, A53 1400 MHz, GPU 544 MHz */
++					trip = <&cpu_alert2>;
++					cooling-device = <&cpu_atlas0 7 7>,
++						 <&cpu_atlas1 7 7>,
++						 <&cpu_atlas2 7 7>,
++						 <&cpu_atlas3 7 7>,
+ 						 <&cpu_apollo0 1 1>,
+ 						 <&cpu_apollo1 1 1>,
+ 						 <&cpu_apollo2 1 1>,
+ 						 <&cpu_apollo3 1 1>,
+-						 <&gpu 4 4>;
+-				};
+-				map2 {
+-					/* 66 C: A57 800 MHz, A53 1296 MHz, GPU 266 MHz */
+-					trip = <&cpu_alert2>;
+-					cooling-device = <&cpu_atlas0 10 10>,
+-						 <&cpu_atlas1 10 10>,
+-						 <&cpu_atlas2 10 10>,
+-						 <&cpu_atlas3 10 10>,
+-						 <&cpu_apollo0 2 2>,
+-						 <&cpu_apollo1 2 2>,
+-						 <&cpu_apollo2 2 2>,
+-						 <&cpu_apollo3 2 2>,
+-						 <&gpu 5 5>;
++						 <&gpu 2 2>;
+ 				};
+ 				map3 {
+-					/* 72 C: A57 800 MHz, A53 1104 MHz, GPU 266 MHz */
++					/* 85 C: A57 800 MHz, A53 1200 MHz, GPU 420 MHz */
+ 					trip = <&cpu_alert3>;
+ 					cooling-device = <&cpu_atlas0 10 10>,
+ 						 <&cpu_atlas1 10 10>,
+ 						 <&cpu_atlas2 10 10>,
+ 						 <&cpu_atlas3 10 10>,
+-						 <&cpu_apollo0 4 4>,
+-						 <&cpu_apollo1 4 4>,
+-						 <&cpu_apollo2 4 4>,
+-						 <&cpu_apollo3 4 4>,
+-						 <&gpu 5 5>;
++						 <&cpu_apollo0 3 3>,
++						 <&cpu_apollo1 3 3>,
++						 <&cpu_apollo2 3 3>,
++						 <&cpu_apollo3 3 3>,
++						 <&gpu 3 3>;
+ 				};
+ 				map4 {
+-					/* 80 C: A53 900 MHz, GPU 266 MHz */
++					/* 90 C: A53 900 MHz, GPU 266 MHz */
+ 					trip = <&cpu_alert4>;
+ 					cooling-device = <&cpu_apollo0 6 6>,
+ 						 <&cpu_apollo1 6 6>,
+@@ -1626,7 +1621,7 @@
+ 						 <&gpu 5 5>;
+ 				};
+ 				map5 {
+-					/* 90 C: A53 400 MHz */
++					/* 95 C: A53 400 MHz */
+ 					trip = <&cpu_alert5>;
+ 					cooling-device = <&cpu_apollo0 11 11>,
+ 						 <&cpu_apollo1 11 11>,
+diff --git a/arch/arm64/configs/zeroflte_gki.fragment b/arch/arm64/configs/zeroflte_gki.fragment
+index 19e98fa..549f383 100644
+--- a/arch/arm64/configs/zeroflte_gki.fragment
++++ b/arch/arm64/configs/zeroflte_gki.fragment
+@@ -27,8 +27,9 @@ CONFIG_SYSCON_REBOOT_MODE=y
+ # Power off by dropping PS_HOLD (syscon-poweroff node in the SoC DT).
+ CONFIG_POWER_RESET_SYSCON_POWEROFF=y
+ 
+-# Cluster DVFS: cpufreq-dt on the DT OPP tables, schedutil (GKI default).
++# Cluster DVFS: cpufreq-dt on the DT OPP tables, schedutil (with down_hold_us) + TEO cpuidle.
+ CONFIG_CPUFREQ_DT=y
++CONFIG_CPU_IDLE_GOV_TEO=y
+ 
+ # Console
+ CONFIG_SERIAL_SAMSUNG=y
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.c b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+index 166134b..0ad9277 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.c
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+@@ -187,8 +187,8 @@ int panfrost_devfreq_init(struct panfrost_device *pfdev)
+ 	 * Setup default thresholds for the simple_ondemand governor.
+ 	 * The values are chosen based on experiments.
+ 	 */
+-	pfdevfreq->gov_data.upthreshold = 70;
+-	pfdevfreq->gov_data.downdifferential = 10;
++	pfdevfreq->gov_data.upthreshold = 45;
++	pfdevfreq->gov_data.downdifferential = 5;
+ 
+ 	devfreq = devm_devfreq_add_device(dev, &panfrost_devfreq_profile,
+ 					  DEVFREQ_GOV_SIMPLE_ONDEMAND,
+diff --git a/kernel/sched/cpufreq_schedutil.c b/kernel/sched/cpufreq_schedutil.c
+index 0429ea4..6fd31f7 100644
+--- a/kernel/sched/cpufreq_schedutil.c
++++ b/kernel/sched/cpufreq_schedutil.c
+@@ -13,6 +13,7 @@
+ struct sugov_tunables {
+ 	struct gov_attr_set	attr_set;
+ 	unsigned int		rate_limit_us;
++	unsigned int		down_hold_us;
+ };
+ 
+ struct sugov_policy {
+@@ -23,7 +24,9 @@ struct sugov_policy {
+ 
+ 	raw_spinlock_t		update_lock;
+ 	u64			last_freq_update_time;
++	u64			last_freq_hold_time;
+ 	s64			freq_update_delay_ns;
++	s64			down_hold_ns;
+ 	unsigned int		next_freq;
+ 	unsigned int		cached_raw_freq;
+ 
+@@ -111,9 +114,24 @@ static bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,
+ 		    !cpufreq_driver_test_flags(CPUFREQ_NEED_UPDATE_LIMITS))
+ 			return false;
+ 	} else if (sg_policy->next_freq == next_freq) {
++		sg_policy->last_freq_hold_time = time;
++		return false;
++	} else if (next_freq < sg_policy->next_freq &&
++		   sg_policy->down_hold_ns > 0 &&
++		   (s64)(time - sg_policy->last_freq_hold_time) <
++		   sg_policy->down_hold_ns) {
++		/*
++		 * Hold the current OPP briefly across short inter-thread
++		 * idle gaps (e.g. UI -> RenderThread) while still allowing
++		 * instant ramp-up and immediate policy/thermal limit drops.
++		 */
++		sg_policy->cached_raw_freq = 0;
+ 		return false;
+ 	}
+ 
++	if (next_freq >= sg_policy->next_freq)
++		sg_policy->last_freq_hold_time = time;
++
+ 	sg_policy->next_freq = next_freq;
+ 	sg_policy->last_freq_update_time = time;
+ 
+@@ -579,10 +597,37 @@ rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count
+ 	return count;
+ }
+ 
++static ssize_t down_hold_us_show(struct gov_attr_set *attr_set, char *buf)
++{
++	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
++
++	return sprintf(buf, "%u\n", tunables->down_hold_us);
++}
++
++static ssize_t
++down_hold_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)
++{
++	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
++	struct sugov_policy *sg_policy;
++	unsigned int down_hold_us;
++
++	if (kstrtouint(buf, 10, &down_hold_us))
++		return -EINVAL;
++
++	tunables->down_hold_us = down_hold_us;
++
++	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook)
++		sg_policy->down_hold_ns = (s64)down_hold_us * NSEC_PER_USEC;
++
++	return count;
++}
++
+ static struct governor_attr rate_limit_us = __ATTR_RW(rate_limit_us);
++static struct governor_attr down_hold_us = __ATTR_RW(down_hold_us);
+ 
+ static struct attribute *sugov_attrs[] = {
+ 	&rate_limit_us.attr,
++	&down_hold_us.attr,
+ 	NULL
+ };
+ ATTRIBUTE_GROUPS(sugov);
+@@ -806,7 +851,9 @@ static int sugov_start(struct cpufreq_policy *policy)
+ 	unsigned int cpu;
+ 
+ 	sg_policy->freq_update_delay_ns	= sg_policy->tunables->rate_limit_us * NSEC_PER_USEC;
++	sg_policy->down_hold_ns			= (s64)sg_policy->tunables->down_hold_us * NSEC_PER_USEC;
+ 	sg_policy->last_freq_update_time	= 0;
++	sg_policy->last_freq_hold_time		= 0;
+ 	sg_policy->next_freq			= 0;
+ 	sg_policy->work_in_progress		= false;
+ 	sg_policy->limits_changed		= false;

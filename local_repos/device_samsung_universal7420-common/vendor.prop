@@ -37,6 +37,8 @@ ro.hardware.hwcomposer=s6kms
 # and its supplies down, as stock does.
 vendor.hwc.s6kms.crtc_off=1
 ro.opengles.version=196609
+# minui (charger screen) needs explicit RGBX_8888 to avoid RGB565 buffer overrun
+ro.minui.pixel_format=RGBX_8888
 
 # Keystore (Android 7 keystore.mdfpp.so fails missing X509_REQ_INFO_it; keymaster@3.0 uses SW fallback)
 # ro.hardware.keystore=mdfpp
@@ -59,6 +61,8 @@ persist.sys.usb.config=adb
 ro.zygote.disable_gl_preload=true
 
 # Codec2 (v4l2_codec2 + Exynos 7420 MFC v9 hardware decoder)
+# /dev/ion on 6.6 is fingerprint-TA only; force Codec2 to use DMA-BUF heaps.
+debug.c2.use_dmabufheaps=1
 ro.vendor.v4l2_codec2.decoder.supported.h264=true
 ro.vendor.v4l2_codec2.decoder.supported.hevc=true
 ro.vendor.v4l2_codec2.decoder.supported.vp8=true
@@ -67,3 +71,7 @@ ro.vendor.v4l2_codec2.decoder.supported.vp9=false
 ro.vendor.v4l2_codec2.decode_concurrent_instances=8
 debug.stagefright.c2-poolmask=0xf50000
 media.c2.hal.selection=aidl
+
+# Power HAL INTERACTION window: 500ms min with zero tail (avoid Pixel's 2050ms pin)
+vendor.powerhal.interaction.min=500
+vendor.powerhal.interaction.offset=0

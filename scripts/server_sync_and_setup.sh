@@ -6,7 +6,7 @@ BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
 JOBS="${JOBS:-$(nproc)}"
 INIT_ONLY="${INIT_ONLY:-0}"
-SKIP_GMS="${SKIP_GMS:-0}"
+SKIP_GMS="${SKIP_GMS:-1}"
 
 for cmd in git git-lfs repo python3; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -71,12 +71,12 @@ sync_local_repo "device_samsung_universal7420-common" "device/samsung/universal7
 sync_local_repo "device_samsung_zeroflte"             "device/samsung/zeroflte"
 sync_local_repo "vendor_nk"                           "vendor/nk"
 
-# Apply all platform, minigbm, mkbootimg, releasetools, GMS, and addons patches
+# Apply all platform, CP2A UI/perf, TLB alignment, fingerprint, NFC, minigbm, mkbootimg, and releasetools patches
 SKIP_GMS="$SKIP_GMS" bash "$BUNDLE_DIR/scripts/apply_patches.sh" "$ROM_DIR"
 
 echo ""
-echo "=== Setup COMPLETE! Next steps ==="
-echo "1. Build Linux 6.6.144 + SukiSU-Nova kernel:"
+echo "=== Setup COMPLETE (Linux 6.6 LTS + SukiSU-Nova + Hardware FIMC-IS ISP)! Next steps ==="
+echo "1. Build Linux 6.6 + SukiSU-Nova + Hardware FIMC-IS ISP kernel:"
 echo "   bash $BUNDLE_DIR/scripts/build_kernel_linux.sh $ROM_DIR"
-echo "2. Compile RisingOS-Revived Android 17 ROM:"
-echo "   bash $BUNDLE_DIR/scripts/build_rom.sh $ROM_DIR"
+echo "2. Compile RisingOS-Revived Android 17 ROM (Vanilla, user, SELinux Enforcing):"
+echo "   WITH_GMS=false BUILD_TYPE=user bash $BUNDLE_DIR/scripts/build_rom.sh $ROM_DIR"

@@ -1,5 +1,5 @@
 #!/vendor/bin/sh
-# Post-boot optimizations for Samsung Galaxy S6 (zeroflte) RisingOS Android 17
+# Post-boot optimizations for Samsung Galaxy S6 (zeroflte) RisingOS Android 17 (Linux 6.6)
 sleep 1
 
 # 1. Disarm kernel autorecovery watchdog now that boot is complete
@@ -7,81 +7,65 @@ if [ -f /sys/module/dsh_esslog/parameters/autorecovery ]; then
     echo 0 > /sys/module/dsh_esslog/parameters/autorecovery
 fi
 
-# 2. Audio LPASS stability: prevent PL330 DMA race panic during audio standby/stop
-if [ -f /sys/bus/platform/devices/11400000.audio-subsystem/power/control ]; then
-    echo on > /sys/bus/platform/devices/11400000.audio-subsystem/power/control
-fi
-for dmac in /sys/bus/amba/devices/*.dma-controller/power/control; do
-    [ -f "$dmac" ] && echo on > "$dmac"
-done
-
-# 3. Networking: BBR + FQ + ECN
+# 2. Networking: BBR + FQ + ECN
 echo fq > /proc/sys/net/core/default_qdisc 2>/dev/null || true
 echo bbr > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null || true
 echo 1 > /proc/sys/net/ipv4/tcp_ecn 2>/dev/null || true
 
-# 4. VM & UFS I/O tuning for 3GB RAM + Vanilla smoothness
-[ -e /sys/block/sda/queue/iostats ] && echo 0 > /sys/block/sda/queue/iostats 2>/dev/null || true
+# 3. VM & UFS I/O tuning for 3GB RAM + Vanilla smoothness
+for blk in /sys/block/sd*/queue/iostats; do
+    [ -e "$blk" ] && echo 0 > "$blk" 2>/dev/null || true
+done
 echo 80 > /proc/sys/vm/swappiness
 echo 0 > /proc/sys/vm/page-cluster
 echo 80 > /proc/sys/vm/vfs_cache_pressure
-if [ -f /sys/vm/watermark_boost_factor ] || [ -f /proc/sys/vm/watermark_boost_factor ]; then
+if [ -f /proc/sys/vm/watermark_boost_factor ]; then
     echo 0 > /proc/sys/vm/watermark_boost_factor 2>/dev/null || true
 fi
 
-# 5. GPU Devfreq floor (266MHz idle to avoid heat) & Display bus floor (160MHz at same 650mV)
+# 4. GPU Devfreq floor (266MHz idle; PowerHAL boosts to 350/544MHz on touch/launch)
 if [ -f /sys/class/devfreq/14ac0000.gpu/min_freq ]; then
     echo 266000000 > /sys/class/devfreq/14ac0000.gpu/min_freq
 fi
-if [ -f /sys/class/devfreq/bus-disp/min_freq ]; then
-    echo 160000000 > /sys/class/devfreq/bus-disp/min_freq
-fi
 
-# 6. CPU Governor & Scaling Floors (6.6 schedutil OPPs)
+# 5. CPU Governor & Scheduler (Linux 6.6 + backported schedutil down_hold_us + teo cpuidle)
 for pol in /sys/devices/system/cpu/cpufreq/policy*; do
     if [ -f "$pol/scaling_governor" ]; then
-        echo schedutil > "$pol/scaling_governor" 2>/dev/null || echo performance > "$pol/scaling_governor" 2>/dev/null
-    fi
-    if [ -f "$pol/schedutil/rate_limit_us" ]; then
-        echo 10000 > "$pol/schedutil/rate_limit_us" 2>/dev/null || true
+        echo schedutil > "$pol/scaling_governor" 2>/dev/null || true
     fi
 done
-if [ -f /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us ]; then
-    echo 10000 > /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us 2>/dev/null || true
+for dh in \
+    /sys/devices/system/cpu/cpufreq/schedutil/down_hold_us \
+    /sys/devices/system/cpu/cpufreq/policy*/schedutil/down_hold_us; do
+    if [ -f "$dh" ]; then
+        echo 4000 > "$dh" 2>/dev/null || true
+    fi
+done
+if [ -f /sys/devices/system/cpu/cpuidle/current_governor ]; then
+    echo teo > /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null || true
+fi
+if [ -f /proc/sys/kernel/sched_energy_aware ]; then
+    echo 0 > /proc/sys/kernel/sched_energy_aware 2>/dev/null || true
 fi
 
-# Policy0 (Cortex-A53 LITTLE): Idle at 400MHz, max 1.5GHz
-if [ -f /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq ]; then
-    echo 400000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
-fi
-if [ -f /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq ]; then
-    echo 1500000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
-fi
+# Policy0 (Cortex-A53 LITTLE): 400MHz..1.5GHz
+[ -f /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq ] && echo 400000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
+[ -f /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq ] && echo 1500000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
 
-# Policy1 (Cortex-A57 big): Idle at 800MHz, burst up to 1.6GHz (ASV0 968.75mV)
-if [ -f /sys/devices/system/cpu/cpufreq/policy1/scaling_min_freq ]; then
-    echo 800000 > /sys/devices/system/cpu/cpufreq/policy1/scaling_min_freq
-fi
-if [ -f /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq ]; then
-    echo 1600000 > /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq
-fi
+# Policy1 (Cortex-A57 big): 800MHz..2.1GHz (managed by 6.6 thermal zones + PowerHAL ADPF)
+[ -f /sys/devices/system/cpu/cpufreq/policy1/scaling_min_freq ] && echo 800000 > /sys/devices/system/cpu/cpufreq/policy1/scaling_min_freq
+[ -f /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq ] && echo 2100000 > /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq
 
-# Keep Exynos7420 deep sleep active
+# Keep Exynos7420 PSCI deep sleep active (do not pin PCIe/DMA/audio runtime PM on 6.6)
 echo deep > /sys/power/mem_sleep 2>/dev/null || true
 
-# 7. Deep-sleep & idle power: runtime PM auto for camera & power domains;
-#    keep PCIe root/Wi-Fi (brcmfmac) and audio/PL330 on so system D3_INFORM works cleanly.
-for dev in /sys/bus/pci/devices/*; do
-    if [ -w "$dev/power/control" ]; then
-        echo on > "$dev/power/control" 2>/dev/null || true
-    fi
-done
+# 6. Runtime PM auto for camera & display power domains when idle
 for dev in \
-    /sys/bus/i2c/devices/12-000c \
     /sys/bus/platform/devices/14000000.csis \
     /sys/bus/platform/devices/14010000.csis \
     /sys/bus/platform/devices/14020000.fimc-lite \
     /sys/bus/platform/devices/14030000.fimc-lite \
+    /sys/bus/platform/devices/14370000.fimc-is \
     /sys/bus/platform/devices/105c4040.power-domain \
     /sys/bus/platform/devices/105c4140.power-domain \
     /sys/bus/platform/devices/105c4180.power-domain; do
@@ -90,7 +74,7 @@ for dev in \
     fi
 done
 
-# 8. Idle power & Doze tuning built into ROM (inline so init oneshot cgroup does not kill it):
+# 7. Idle power & Doze tuning built into ROM (inline so init oneshot cgroup does not kill it):
 #    disable background BLE/Wi-Fi always-scan, skip Doze motion polling (spi1.0 IRQs),
 #    and enable cached app freezer.
 w=0

@@ -103,8 +103,12 @@ namespace android {
 	extern "C" int32_t _ZN7android13AppOpsManager18permissionToOpCodeERKNS_8String16E(void *, const void *);
 	extern "C" int32_t _ZN7android13AppOpsManager18permissionToOpCodeERKNS_8String16E(void *, const void *){ return -1; }
 
-	extern "C" void* _ZN7android21IPermissionController11asInterfaceERKNS_2spINS_7IBinderEEE(const void *);
-	extern "C" void* _ZN7android21IPermissionController11asInterfaceERKNS_2spINS_7IBinderEEE(const void *){ return nullptr; }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
+	extern "C" FakeEventQueueSp _ZN7android21IPermissionController11asInterfaceERKNS_2spINS_7IBinderEEE(const void *) {
+		return FakeEventQueueSp();
+	}
+#pragma clang diagnostic pop
 
 	// Fail fast instead of stalling /dev/vndbinder if any direct caller invokes waitForSensorService.
 	extern "C" int32_t _ZN7android13SensorManager20waitForSensorServiceEPNS_2spINS_13ISensorServerEEE(void*) {

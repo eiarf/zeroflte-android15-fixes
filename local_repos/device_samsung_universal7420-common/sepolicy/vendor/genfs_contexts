@@ -15,10 +15,13 @@ genfscon debugfs /debug/ipa                     u:object_r:debugfs_ipa:s0
 genfscon proc /device-tree                      u:object_r:proc_dt_firmware:s0
 
 genfscon proc /sys/vm/dirty_ratio               u:object_r:proc_vm:s0
+# /sys/vm/dirty_bytes & dirty_background_bytes are already labeled proc_dirty in system_ext_sepolicy
 genfscon proc /sys/vm/min_free_kbytes           u:object_r:proc_vm:s0
 
 genfscon proc /sys/vm/swappiness                u:object_r:proc_vm:s0
 genfscon proc /sys/vm/vfs_cache_pressure        u:object_r:proc_vm:s0
+
+genfscon proc /sys/kernel/sched_energy_aware     u:object_r:proc_sched:s0
 
 genfscon proc /reset_reason                     u:object_r:proc_reset_reason:s0
 genfscon proc /simslot_count                    u:object_r:proc_simslot_count:s0
@@ -44,6 +47,7 @@ genfscon sysfs /devices/virtual/audio/codec         u:object_r:sysfs_codec:s0
 
 # Camera
 genfscon sysfs /devices/virtual/camera                          u:object_r:sysfs_camera:s0
+genfscon sysfs /devices/platform/i2c-tsp-analog-pmic/i2c-2/2-0059/leds u:object_r:sysfs_camera:s0
 
 # CPU/Scheduler devices
 
@@ -173,13 +177,13 @@ genfscon sysfs /devices/platform/bbd.0/nstandby                     u:object_r:s
 
 # 6.6: the BCM4773 sensor hub's IIO devices, under the SPI1 controller.
 genfscon sysfs /devices/platform/soc@0/14d30000.spi                 u:object_r:sysfs_ssp_iio:s0
+genfscon sysfs /devices/platform/soc@0/13620000.adc                 u:object_r:sysfs_iio:s0
 
-# 6.6 DRM: libdrm reads each DRM device's uevent to identify it (exynos-drm
-# display, the early simple-framebuffer, the panfrost GPU). sysfs_gpu is
-# what AOSP lets GPU clients read.
+# 6.6 DRM & DRAM devfreq
 genfscon sysfs /devices/platform/exynos-drm/uevent                  u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/platform/e2a00000.framebuffer/uevent        u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/platform/soc@0/14ac0000.gpu/uevent          u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/platform/soc@0/10800000.memory-controller/devfreq u:object_r:sysfs_devfreq:s0
 
 # 6.6: mdnie-compat provides the mdnie and lcd/panel attributes that the
 # LiveDisplay HAL drives.
@@ -212,6 +216,11 @@ genfscon sysfs /devices/platform/i2c-tsp-main-pmic/i2c-1/1-0066/s2mps15-rtc/wake
 genfscon sysfs /devices/platform/gpio-keys/wakeup                   u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/157b0000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/wakeup u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc@0/11460000.serial/serial0/serial0-0/wakeup u:object_r:sysfs_wakeup:s0
+# S2MPS15 PMIC (HSI2C4 13660000.i2c) & BT serdev wakeup paths
+genfscon sysfs /devices/platform/soc@0/13660000.i2c/i2c-1/1-0066/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc@0/13660000.i2c/i2c-1/1-0066/s2mps15-rtc/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc@0/13660000.i2c/i2c-1/1-0066/s2mps15-rtc/rtc/rtc0/alarmtimer.0.auto/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc@0/11460000.serial/11460000.serial:0/11460000.serial:0.0/serial0/serial0-0/wakeup u:object_r:sysfs_wakeup:s0
 # The BCM4773 bridge's wakeup source, inside the SPI1 tree that is
 # otherwise sysfs_ssp_iio.
 genfscon sysfs /devices/platform/soc@0/14d30000.spi/spi_master/spi1/spi1.0/wakeup u:object_r:sysfs_wakeup:s0
@@ -223,6 +232,7 @@ genfscon sysfs /devices/platform/i2c-max77843/i2c-3/3-0066/max77843-muic/extcon 
 
 # MAX86900 Heart-Rate IIO sysfs tree under hsi2c_1 / 14e00000.i2c.
 genfscon sysfs /devices/platform/soc@0/14e00000.i2c                 u:object_r:sysfs_ssp_iio:s0
+genfscon sysfs /devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057      u:object_r:sysfs_hrm:s0
 
 # IR blaster virtual sensors symlink target.
 genfscon sysfs /devices/virtual/sensors/irled_remote                u:object_r:sysfs_sensors_writable:s0

@@ -30,3 +30,9 @@ hal_client_domain(hal_camera_default, hal_graphics_allocator)
 get_prop(hal_camera_default, exported_camera_prop)
 
 vndbinder_use(hal_camera_default)
+
+# Camera & rear flash LED discovery (/sys/class/leds + S2MPB02 labelled sysfs_camera)
+allow hal_camera_default sysfs:dir r_dir_perms;
+allow hal_camera_default sysfs:file r_file_perms;
+allow hal_camera_default sysfs:lnk_file { read getattr };
+allow hal_camera_default sysfs_leds:dir r_dir_perms;

@@ -1,11 +1,16 @@
 /dev/mali0                0666   system     system
-/dev/ion                  0666   system     system
+/dev/ion                  0660   system     system
 /dev/ump                  0666   system     graphics
 /dev/exynos-mem           0660   system     graphics
 /dev/video0               0660   system     camera
 /dev/video1               0660   system     camera
 /dev/video2               0660   media      mediadrm
 /dev/video3               0660   media      mediadrm
+# FIMC-IS hardware ISP capture, rear and front (6.6 backported exynos7-is-scp)
+/dev/video40              0660   system     camera
+/dev/video41              0660   system     camera
+# IR blaster rc-core LIRC transmitter (if exposed by ssp_sensors)
+/dev/lirc*                0660   system     system
 /dev/video20              0660   system     system
 /dev/video55              0660   system     graphics
 /dev/fimg2d               0666   system     graphics
@@ -208,15 +213,23 @@
 /sys/devices/platform/i2c-max77843/i2c-*/*-0066/max77843-led/leds/rgb:status  delay_on         0664  system  system
 /sys/devices/platform/i2c-max77843/i2c-*/*-0066/max77843-led/leds/rgb:status  delay_off        0664  system  system
 
+# Rear flash LED (S2MPB02 LED class under i2c-tsp-analog-pmic)
+/sys/devices/platform/i2c-tsp-analog-pmic/i2c-*/*-0059/leds/*  brightness  0664  cameraserver  system
+
 # Samsung S3FWRN5 NFC
 /dev/sec-nfc              0660   nfc        nfc
 
 # MAX86900 Heart-Rate IIO
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/iio:device*   buffer/enable                     0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/iio:device*   buffer/length                     0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* buffer/enable                     0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* buffer/length                     0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* scan_elements/in_count_en         0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* scan_elements/in_intensity_ir_en  0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* scan_elements/in_intensity_red_en 0664   system   system
-/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device* scan_elements/in_timestamp_en     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*  buffer/enable                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*  buffer/length                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*  buffer/watermark                  0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*  scan_elements/in_intensity_red_en 0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-6/6-0057/iio:device*  scan_elements/in_intensity_ir_en  0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/iio:device*         buffer/enable                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/iio:device*         buffer/length                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       buffer/enable                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       buffer/length                     0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       scan_elements/in_count_en         0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       scan_elements/in_intensity_ir_en  0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       scan_elements/in_intensity_red_en 0664   system   system
+/sys/devices/platform/soc@0/14e00000.i2c/i2c-*/*/iio:device*       scan_elements/in_timestamp_en     0664   system   system

@@ -12,8 +12,10 @@
 #include <aidl/android/hardware/graphics/common/BufferUsage.h>
 #include <aidl/android/hardware/graphics/common/Dataspace.h>
 #include <aidl/android/hardware/graphics/common/PixelFormat.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <hardware/gralloc.h>
+#include <linux/videodev2.h>
 #include <log/log.h>
 #include <poll.h>
 #include <sys/system_properties.h>
@@ -22,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 
@@ -63,17 +66,90 @@ bool writeSysfs(const char* path, const char* val) {
     return true;
 }
 
+bool readSysfsInt(const char* path, int* outVal) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    char buf[32] = {};
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return false;
+    *outVal = std::atoi(buf);
+    return true;
+}
+
+bool findFlashLedSysfs(std::string* outBrightPath, int* outMaxBright) {
+    static std::mutex mtx;
+    static bool cached = false;
+    static std::string cachedBright;
+    static int cachedMax = 15;
+
+    std::lock_guard<std::mutex> lk(mtx);
+    if (cached && access(cachedBright.c_str(), F_OK) == 0) {
+        if (outBrightPath) *outBrightPath = cachedBright;
+        if (outMaxBright) *outMaxBright = cachedMax;
+        return true;
+    }
+
+    DIR* dir = opendir("/sys/class/leds");
+    if (!dir) return false;
+    struct dirent* ent = nullptr;
+    while ((ent = readdir(dir)) != nullptr) {
+        if (ent->d_name[0] == '.') continue;
+        std::string name(ent->d_name);
+        if (name.find("flash") == std::string::npos && name.find("torch") == std::string::npos) {
+            continue;
+        }
+        std::string base = "/sys/class/leds/" + name;
+        std::string bPath = base + "/brightness";
+        if (access(bPath.c_str(), F_OK) == 0) {
+            int maxB = 15;
+            (void)readSysfsInt((base + "/max_brightness").c_str(), &maxB);
+            if (maxB < 1) maxB = 15;
+            cached = true;
+            cachedBright = bPath;
+            cachedMax = maxB;
+            closedir(dir);
+            if (outBrightPath) *outBrightPath = cachedBright;
+            if (outMaxBright) *outMaxBright = cachedMax;
+            return true;
+        }
+    }
+    closedir(dir);
+    return false;
+}
+
+bool hasTorchSysfs() {
+    if (access("/sys/class/camera/flash/rear_torch_flash", F_OK) == 0) return true;
+    return findFlashLedSysfs(nullptr, nullptr);
+}
+
 bool setTorchSysfs(bool on, int32_t level = 6) {
+    if (access("/sys/class/camera/flash/rear_torch_flash", F_OK) == 0) {
+        if (!on) {
+            bool ok = writeSysfs("/sys/class/camera/flash/rear_torch_flash", "0");
+            (void)writeSysfs("/sys/class/camera/flash/rear_flash", "0");
+            return ok;
+        }
+        int clamped = std::clamp(level, 1, 15);
+        int val = (clamped == 1) ? 1001 : clamped;
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "%d", val);
+        return writeSysfs("/sys/class/camera/flash/rear_torch_flash", buf);
+    }
+
+    std::string ledBright;
+    int maxB = 15;
+    if (!findFlashLedSysfs(&ledBright, &maxB)) {
+        return false;
+    }
     if (!on) {
-        bool ok = writeSysfs("/sys/class/camera/flash/rear_torch_flash", "0");
-        (void)writeSysfs("/sys/class/camera/flash/rear_flash", "0");
-        return ok;
+        return writeSysfs(ledBright.c_str(), "0");
     }
     int clamped = std::clamp(level, 1, 15);
-    int val = (clamped == 1) ? 1001 : clamped;
+    int scaled = std::clamp<int>(static_cast<int>(std::lround((clamped / 15.0) * maxB)), 1, maxB);
     char buf[16];
-    std::snprintf(buf, sizeof(buf), "%d", val);
-    return writeSysfs("/sys/class/camera/flash/rear_torch_flash", buf);
+    std::snprintf(buf, sizeof(buf), "%d", scaled);
+    return writeSysfs(ledBright.c_str(), buf);
 }
 
 bool isValidStreamConfig(const CameraStaticConfig& cfg, const StreamConfiguration& sc) {
@@ -126,13 +202,18 @@ bool AidlCameraDeviceSession::initialize() {
         return false;
     }
 
-    if (staticCfg_.hasAutofocus && pipeline_.getFocusRange(&af_.lensMin, &af_.lensMax)) {
+    if (nodes_.hasHwIsp) {
+        af_.enabled = staticCfg_.hasAutofocus;
+        af_.afState = ANDROID_CONTROL_AF_STATE_INACTIVE;
+        ALOGI("Camera %d initialized in Hardware FIMC-IS ISP mode (max=%dx%d, af=%d)",
+              nodes_.cameraId, nodes_.ispMaxWidth, nodes_.ispMaxHeight, af_.enabled ? 1 : 0);
+    } else if (staticCfg_.hasAutofocus && pipeline_.getFocusRange(&af_.lensMin, &af_.lensMax)) {
         af_.enabled = true;
         af_.curPos = std::clamp(180, af_.lensMin, af_.lensMax);
         af_.bestPos = af_.curPos;
         af_.afState = ANDROID_CONTROL_AF_STATE_INACTIVE;
         pipeline_.setFocusPos(af_.curPos);
-        ALOGI("Camera %d AF initialized (range=%d..%d, initial=%d)",
+        ALOGI("Camera %d SoftAF initialized (range=%d..%d, initial=%d)",
               nodes_.cameraId, af_.lensMin, af_.lensMax, af_.curPos);
     }
 
@@ -258,12 +339,53 @@ ScopedAStatus AidlCameraDeviceSession::configureStreams(const StreamConfiguratio
         lastSettingsBytes_.clear();
     }
 
-    // Pre-start viewfinder V4L2 stream immediately for minimal shutter latency
-    if (!pipeline_.startStream(nodes_.previewWidth, nodes_.previewHeight, 3)) {
-        return serviceErr(CamStatus::INTERNAL_ERROR, "Failed to start V4L2 viewfinder stream");
+    // Pre-start V4L2 stream immediately for minimal shutter latency
+    if (nodes_.hasHwIsp) {
+        int32_t maxW = 0;
+        int32_t maxH = 0;
+        bool allFourThree = true;
+        bool anyWide = false;
+        for (const auto& s : in_reqCfg.streams) {
+            maxW = std::max(maxW, s.width);
+            maxH = std::max(maxH, s.height);
+            if (s.width * 10 > s.height * 14) allFourThree = false;
+            if (s.width * 10 > s.height * 15) anyWide = true;
+        }
+        int32_t targetW = std::min(1920, nodes_.ispMaxWidth);
+        int32_t targetH = std::min(1080, nodes_.ispMaxHeight);
+        if (nodes_.isFront) {
+            if (!anyWide || maxW <= 1440) {
+                targetW = std::min(1440, nodes_.ispMaxWidth);
+                targetH = std::min(1080, nodes_.ispMaxHeight);
+            }
+        } else {
+            if (allFourThree && maxW <= 1440 && maxH <= 1080) {
+                targetW = std::min(1440, nodes_.ispMaxWidth);
+                targetH = std::min(1080, nodes_.ispMaxHeight);
+            } else if (maxW > targetW || maxH > targetH) {
+                targetW = std::min(maxW, nodes_.ispMaxWidth);
+                targetH = std::min(maxH, nodes_.ispMaxHeight);
+            }
+        }
+        targetW = std::clamp(targetW, 352, nodes_.ispMaxWidth) & ~15;
+        targetH = std::clamp(targetH, 192, nodes_.ispMaxHeight) & ~1;
+        ispStreamW_ = targetW;
+        ispStreamH_ = targetH;
+        if (!pipeline_.startStream(ispStreamW_, ispStreamH_, 4)) {
+            ALOGW("HW ISP stream %dx%d failed, falling back to 1280x720", ispStreamW_, ispStreamH_);
+            ispStreamW_ = 1280;
+            ispStreamH_ = 720;
+            if (!pipeline_.startStream(ispStreamW_, ispStreamH_, 4)) {
+                return serviceErr(CamStatus::INTERNAL_ERROR, "Failed to start HW ISP stream");
+            }
+        }
+    } else {
+        if (!pipeline_.startStream(nodes_.previewWidth, nodes_.previewHeight, 3)) {
+            return serviceErr(CamStatus::INTERNAL_ERROR, "Failed to start V4L2 viewfinder stream");
+        }
+        sensorLimits_ = pipeline_.querySensorLimits();
+        aeAwb_.reset(sensorLimits_);
     }
-    sensorLimits_ = pipeline_.querySensorLimits();
-    aeAwb_.reset(sensorLimits_);
 
     *_aidl_return = std::move(halStreams);
     return ScopedAStatus::ok();
@@ -477,8 +599,9 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
         }
     }
 
-    // Check if high-resolution full-sensor mode (e.g. 5328x3000 16MP JPEG) is needed for this request
+    // Check configured streams for this request (JPEG BLOB vs preview/video)
     bool needFullMode = false;
+    bool hasBlob = false;
     std::vector<ActiveStream> targetStreams(req.outputs.size());
     {
         std::lock_guard<std::mutex> lk(stateMutex_);
@@ -486,15 +609,233 @@ void AidlCameraDeviceSession::processSingleRequest(const QueuedReq& req, bool /*
             auto it = activeStreams_.find(req.outputs[i].streamId);
             if (it != activeStreams_.end()) {
                 targetStreams[i] = it->second;
-                if (it->second.width > nodes_.previewWidth || it->second.height > nodes_.previewHeight) {
+                if (it->second.format == HAL_PIXEL_FORMAT_BLOB) {
+                    hasBlob = true;
+                }
+                if (!nodes_.hasHwIsp &&
+                    (it->second.width > nodes_.previewWidth ||
+                     it->second.height > nodes_.previewHeight)) {
                     needFullMode = true;
                 }
             }
         }
     }
 
+    // Hardware FIMC-IS ISP streams full NV12 continuously at 30fps with zero mode-switch delay!
     const bool switchedToFull =
-        needFullMode && (nodes_.fullWidth > nodes_.previewWidth || nodes_.fullHeight > nodes_.previewHeight);
+        !nodes_.hasHwIsp && needFullMode &&
+        (nodes_.fullWidth > nodes_.previewWidth || nodes_.fullHeight > nodes_.previewHeight);
+
+    if (nodes_.hasHwIsp) {
+        if (!pipeline_.isStreaming()) {
+            pipeline_.startStream(ispStreamW_, ispStreamH_, 4);
+        }
+        pipeline_.applyIspControls(params, staticCfg_.hasAutofocus);
+
+        bool captureFlashFired = false;
+        if (staticCfg_.hasFlash) {
+            const bool wantTorch = (params.flashMode == ANDROID_FLASH_MODE_TORCH);
+            const bool wantCaptureStrobe =
+                (hasBlob && !wantTorch) &&
+                (params.flashMode == ANDROID_FLASH_MODE_SINGLE ||
+                 params.aeMode == ANDROID_CONTROL_AE_MODE_ON_ALWAYS_FLASH ||
+                 (params.aeMode == ANDROID_CONTROL_AE_MODE_ON_AUTO_FLASH &&
+                  lastHwExposureNs_ >= 22000000LL));
+
+            if (wantCaptureStrobe) {
+                setTorchSysfs(true, 12);
+                flashTorchActive_ = true;
+                captureFlashFired = true;
+                // Drain 2 frames (~66ms) so HW FIMC-IS A5 AE adapts cleanly under flash assist
+                for (int k = 0; k < 2 && !flushing_.load() && !stopWorker_; ++k) {
+                    RawFrameView skip{};
+                    if (pipeline_.dequeueFrame(&skip, 250, false)) {
+                        pipeline_.requeueFrame(skip.bufferIndex);
+                    }
+                }
+            } else if (wantTorch != flashTorchActive_) {
+                setTorchSysfs(wantTorch, 4);
+                flashTorchActive_ = wantTorch;
+            }
+        }
+
+        const int64_t t0Ns = monotonicNowNs();
+        RawFrameView frame{};
+        const bool dropStale = !hasBlob;
+        bool gotFrame = pipeline_.dequeueFrame(&frame, 2000, dropStale);
+        const int64_t tDeqDoneNs = monotonicNowNs();
+        int64_t tsNs = (gotFrame && frame.timestampNs > 0) ? frame.timestampNs : tDeqDoneNs;
+
+        if (captureFlashFired) {
+            if (params.flashMode == ANDROID_FLASH_MODE_TORCH) {
+                setTorchSysfs(true, 4);
+                flashTorchActive_ = true;
+            } else {
+                setTorchSysfs(false);
+                flashTorchActive_ = false;
+            }
+        }
+        if (!staticCfg_.hasFlash) {
+            lastFlashState_ = ANDROID_FLASH_STATE_UNAVAILABLE;
+        } else if (captureFlashFired || flashTorchActive_) {
+            lastFlashState_ = ANDROID_FLASH_STATE_FIRED;
+        } else {
+            lastFlashState_ = ANDROID_FLASH_STATE_READY;
+        }
+
+        const int64_t tStageStartNs = monotonicNowNs();
+        const uint8_t* stagedYuv = nullptr;
+        int32_t frameW = frame.width;
+        int32_t frameH = frame.height;
+        bool isNv21 = (frame.pixFmt == V4L2_PIX_FMT_NV21);
+        if (gotFrame && frame.isYuv && frame.yuvData) {
+            stagedYuv = isp_.stageNv12(frame.yuvData, frame.width, frame.height, frame.strideBytes);
+            pipeline_.requeueFrame(frame.bufferIndex);
+            if (!stagedYuv) gotFrame = false;
+        } else if (gotFrame) {
+            pipeline_.requeueFrame(frame.bufferIndex);
+            gotFrame = false;
+        }
+        const int64_t tStageDoneNs = monotonicNowNs();
+
+        AeAwbResult hwMeta{};
+        hwMeta.isFront = nodes_.isFront;
+        hwMeta.appliedExposureNs = lastHwExposureNs_;
+        hwMeta.appliedSensitivity = lastHwIso_;
+        hwMeta.aeState = params.aeLock ? ANDROID_CONTROL_AE_STATE_LOCKED
+                                       : ANDROID_CONTROL_AE_STATE_CONVERGED;
+        hwMeta.awbState = params.awbLock ? ANDROID_CONTROL_AWB_STATE_LOCKED
+                                         : ANDROID_CONTROL_AWB_STATE_CONVERGED;
+
+        IspTelemetry tel{};
+        if (pipeline_.readIspTelemetry(&tel)) {
+            if (tel.exposureNs > 0) {
+                lastHwExposureNs_ = tel.exposureNs;
+                hwMeta.appliedExposureNs = tel.exposureNs;
+            }
+            if (tel.iso > 0) {
+                lastHwIso_ = tel.iso;
+                hwMeta.appliedSensitivity = tel.iso;
+            }
+        }
+
+        if (staticCfg_.hasAutofocus) {
+            const bool isCaf = (params.afMode == ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE ||
+                                params.afMode == ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            if (params.afTrigger == ANDROID_CONTROL_AF_TRIGGER_START) {
+                af_.activeTrigger = true;
+            } else if (params.afTrigger == ANDROID_CONTROL_AF_TRIGGER_CANCEL) {
+                af_.activeTrigger = false;
+            }
+            if (params.afMode == ANDROID_CONTROL_AF_MODE_OFF) {
+                af_.moving = false;
+                af_.activeTrigger = false;
+                af_.afState = ANDROID_CONTROL_AF_STATE_INACTIVE;
+            } else if (tel.valid && (tel.afStatus & V4L2_AUTO_FOCUS_STATUS_BUSY)) {
+                af_.moving = true;
+                af_.afState = af_.activeTrigger ? ANDROID_CONTROL_AF_STATE_ACTIVE_SCAN
+                                                : (isCaf ? ANDROID_CONTROL_AF_STATE_PASSIVE_SCAN
+                                                         : ANDROID_CONTROL_AF_STATE_ACTIVE_SCAN);
+            } else if (tel.valid && (tel.afStatus & V4L2_AUTO_FOCUS_STATUS_FAILED)) {
+                af_.moving = false;
+                af_.afState = af_.activeTrigger ? ANDROID_CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
+                                                : (isCaf ? ANDROID_CONTROL_AF_STATE_PASSIVE_UNFOCUSED
+                                                         : ANDROID_CONTROL_AF_STATE_NOT_FOCUSED_LOCKED);
+            } else {
+                af_.moving = false;
+                af_.afState = af_.activeTrigger ? ANDROID_CONTROL_AF_STATE_FOCUSED_LOCKED
+                                                : (isCaf ? ANDROID_CONTROL_AF_STATE_PASSIVE_FOCUSED
+                                                         : ANDROID_CONTROL_AF_STATE_FOCUSED_LOCKED);
+            }
+        }
+
+        if (callback_) {
+            ShutterMsg sm{};
+            sm.frameNumber = req.frameNumber;
+            sm.timestamp = tsNs;
+            sm.readoutTimestamp = tsNs + 10000000LL;
+            NotifyMsg nm;
+            nm.set<NotifyMsg::Tag::shutter>(sm);
+            callback_->notify({nm});
+        }
+
+        std::vector<StreamBuffer> outBuffers;
+        outBuffers.reserve(req.outputs.size());
+        for (size_t i = 0; i < req.outputs.size(); ++i) {
+            const auto& qb = req.outputs[i];
+            const auto& st = targetStreams[i];
+            StreamBuffer sb{};
+            sb.streamId = qb.streamId;
+            sb.bufferId = qb.bufferId;
+            sb.status = BufferStatus::ERROR;
+
+            LockedOutput lo{};
+            if (gotFrame && stagedYuv && qb.handle && st.id >= 0 &&
+                gralloc_.lockForWrite(qb.handle, st.width, st.height, st.format, &lo)) {
+                int32_t blobBytes = 0;
+                bool ok = isp_.processNv12Output(stagedYuv, frameW, frameH, isNv21,
+                                                 staticCfg_.activeWidth, staticCfg_.activeHeight,
+                                                 hwMeta, params, lo, &blobBytes);
+                gralloc_.unlock(qb.handle);
+                if (ok) sb.status = BufferStatus::OK;
+            }
+            outBuffers.push_back(std::move(sb));
+        }
+
+        const int64_t tIspDoneNs = monotonicNowNs();
+        if (!hasBlob && gotFrame) {
+            if (perfWindowStartNs_ == 0) perfWindowStartNs_ = t0Ns;
+            perfDeqSumNs_ += (tDeqDoneNs - t0Ns);
+            perfStageSumNs_ += (tStageDoneNs - tStageStartNs);
+            perfIspSumNs_ += (tIspDoneNs - tStageDoneNs);
+            if (++perfFrames_ >= 90) {
+                double winSec = std::max(1e-3, static_cast<double>(tIspDoneNs - perfWindowStartNs_) / 1e9);
+                ALOGI("cam%d HW-ISP perf: %u frames in %.2fs (%.1f fps) avg deq=%.1fms stage=%.1fms out=%.1fms exp=%.1fms iso=%d afState=%u",
+                      nodes_.cameraId, perfFrames_, winSec, perfFrames_ / winSec,
+                      (perfDeqSumNs_ / 1e6) / perfFrames_,
+                      (perfStageSumNs_ / 1e6) / perfFrames_,
+                      (perfIspSumNs_ / 1e6) / perfFrames_,
+                      hwMeta.appliedExposureNs / 1e6, hwMeta.appliedSensitivity,
+                      static_cast<unsigned>(af_.afState));
+                perfFrames_ = 0;
+                perfWindowStartNs_ = tIspDoneNs;
+                perfDeqSumNs_ = 0;
+                perfStageSumNs_ = 0;
+                perfIspSumNs_ = 0;
+            }
+        }
+
+        if (callback_) {
+            AidlCameraMetadata resultMeta = buildResultMetadata(params, hwMeta, tsNs);
+            CaptureResult cr{};
+            cr.frameNumber = req.frameNumber;
+            cr.partialResult = 1;
+            cr.inputBuffer.streamId = -1;
+            cr.outputBuffers = std::move(outBuffers);
+
+            bool wroteFmq = false;
+            if (resultQueue_ && resultQueue_->isValid() && !resultMeta.metadata.empty()) {
+                std::lock_guard<std::mutex> fmqLk(resultQueueMutex_);
+                if (resultQueue_->availableToWrite() >= resultMeta.metadata.size()) {
+                    if (resultQueue_->write(reinterpret_cast<const int8_t*>(resultMeta.metadata.data()),
+                                            resultMeta.metadata.size())) {
+                        cr.fmqResultSize = static_cast<int64_t>(resultMeta.metadata.size());
+                        wroteFmq = true;
+                    }
+                }
+            }
+            if (!wroteFmq) {
+                cr.fmqResultSize = 0;
+                cr.result = std::move(resultMeta);
+            }
+
+            std::vector<CaptureResult> results;
+            results.push_back(std::move(cr));
+            std::lock_guard<std::mutex> cbLk(callbackMutex_);
+            callback_->processCaptureResult(results);
+        }
+        return;
+    }
 
     bool captureFlashFired = false;
     bool hasFlashAe = false;
@@ -1173,14 +1514,19 @@ CameraStaticConfig AidlCameraDevice::makeStaticConfig(const V4l2DeviceNodes& n) 
     c.physicalHeightMm = n.isFront ? 2.63f : 3.36f;
     c.focalLengthMm = n.isFront ? 2.2f : 4.3f;
     c.apertureF = 1.9f;
-    c.maxJpegSize = n.isFront ? (4 * 1024 * 1024) : (12 * 1024 * 1024);
-    c.hasFlash = !n.isFront && (access("/sys/class/camera/flash/rear_torch_flash", F_OK) == 0);
-    c.hasAutofocus = !n.isFront && !n.lensSubdev.empty();
+    c.maxJpegSize = n.hasHwIsp ? (4 * 1024 * 1024)
+                               : (n.isFront ? (4 * 1024 * 1024) : (12 * 1024 * 1024));
+    c.hasFlash = !n.isFront && hasTorchSysfs();
+    c.hasAutofocus = !n.isFront && (n.hasHwIsp || !n.lensSubdev.empty());
     c.minFocusDistance = c.hasAutofocus ? 10.0f : 0.0f;
 
+    const int32_t maxStreamW = n.hasHwIsp ? std::min(c.activeWidth, n.ispMaxWidth) : c.activeWidth;
+    const int32_t maxStreamH = n.hasHwIsp ? std::min(c.activeHeight, n.ispMaxHeight) : c.activeHeight;
+    const int64_t blobStallNs = n.hasHwIsp ? 50000000LL : 200000000LL;
+
     auto addFmtSet = [&](int32_t w, int32_t h, bool jpegOnly) {
-        if (w > c.activeWidth || h > c.activeHeight) return;
-        c.streams.push_back({static_cast<int32_t>(PixelFormat::BLOB), w, h, 33333333LL, 200000000LL});
+        if (w > maxStreamW || h > maxStreamH) return;
+        c.streams.push_back({static_cast<int32_t>(PixelFormat::BLOB), w, h, 33333333LL, blobStallNs});
         if (!jpegOnly) {
             c.streams.push_back(
                 {static_cast<int32_t>(PixelFormat::YCBCR_420_888), w, h, 33333333LL, 0LL});
@@ -1189,7 +1535,26 @@ CameraStaticConfig AidlCameraDevice::makeStaticConfig(const V4l2DeviceNodes& n) 
         }
     };
 
-    if (n.isFront) {
+    if (n.hasHwIsp) {
+        if (n.isFront) {
+            addFmtSet(1920, 1080, false);
+            addFmtSet(1440, 1080, false);
+            addFmtSet(1280, 960, false);
+            addFmtSet(1280, 720, false);
+            addFmtSet(960, 720, false);
+            addFmtSet(640, 480, false);
+            addFmtSet(320, 240, false);
+        } else {
+            addFmtSet(3840, 2160, true);
+            addFmtSet(2560, 1440, false);
+            addFmtSet(1920, 1080, false);
+            addFmtSet(1440, 1080, false);
+            addFmtSet(1280, 720, false);
+            addFmtSet(960, 720, false);
+            addFmtSet(640, 480, false);
+            addFmtSet(320, 240, false);
+        }
+    } else if (n.isFront) {
         addFmtSet(2592, 1944, true);
         addFmtSet(2560, 1920, true);
         addFmtSet(1920, 1080, false);
