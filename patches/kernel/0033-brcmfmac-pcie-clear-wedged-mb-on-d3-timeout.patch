@@ -1,0 +1,79 @@
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -760,11 +760,26 @@ static int brcmf_pcie_exit_download_state(struct brcmf_pciedev_info *devinfo,
+ }
+ 
+ 
++static void
++brcmf_pcie_write_mb_data_raw(struct brcmf_pciedev_info *devinfo,
++			     u32 htod_mb_data)
++{
++	struct brcmf_core *core;
++	u32 addr = devinfo->shared.htod_mb_data_addr;
++
++	brcmf_pcie_write_tcm32(devinfo, addr, htod_mb_data);
++	pci_write_config_dword(devinfo->pdev, BRCMF_PCIE_REG_SBMBX, 1);
++
++	/* Send mailbox interrupt twice as a hardware workaround */
++	core = brcmf_chip_get_core(devinfo->ci, BCMA_CORE_PCIE2);
++	if (core && core->rev <= 13)
++		pci_write_config_dword(devinfo->pdev, BRCMF_PCIE_REG_SBMBX, 1);
++}
++
+ static int
+ brcmf_pcie_send_mb_data(struct brcmf_pciedev_info *devinfo, u32 htod_mb_data)
+ {
+ 	struct brcmf_pcie_shared_info *shared;
+-	struct brcmf_core *core;
+ 	u32 addr;
+ 	u32 cur_htod_mb_data;
+ 	u32 i;
+@@ -786,13 +801,7 @@ brcmf_pcie_send_mb_data(struct brcmf_pciedev_info *devinfo, u32 htod_mb_data)
+ 		cur_htod_mb_data = brcmf_pcie_read_tcm32(devinfo, addr);
+ 	}
+ 
+-	brcmf_pcie_write_tcm32(devinfo, addr, htod_mb_data);
+-	pci_write_config_dword(devinfo->pdev, BRCMF_PCIE_REG_SBMBX, 1);
+-
+-	/* Send mailbox interrupt twice as a hardware workaround */
+-	core = brcmf_chip_get_core(devinfo->ci, BCMA_CORE_PCIE2);
+-	if (core->rev <= 13)
+-		pci_write_config_dword(devinfo->pdev, BRCMF_PCIE_REG_SBMBX, 1);
++	brcmf_pcie_write_mb_data_raw(devinfo, htod_mb_data);
+ 
+ 	return 0;
+ }
+@@ -2633,7 +2642,12 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
+ 	brcmf_bus_change_state(bus, BRCMF_BUS_DOWN);
+ 
+ 	devinfo->mbdata_completed = false;
+-	brcmf_pcie_send_mb_data(devinfo, BRCMF_H2D_HOST_D3_INFORM);
++	if (brcmf_pcie_send_mb_data(devinfo, BRCMF_H2D_HOST_D3_INFORM)) {
++		brcmf_err(bus, "Stale htod_mb_data (0x%x) before D3, overwriting\n",
++			  brcmf_pcie_read_tcm32(devinfo,
++						devinfo->shared.htod_mb_data_addr));
++		brcmf_pcie_write_mb_data_raw(devinfo, BRCMF_H2D_HOST_D3_INFORM);
++	}
+ 
+ 	/*
+ 	 * BCM4358 missing-MSI erratum (Samsung dhd_pcie CSP:999857): the
+@@ -2663,9 +2677,17 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
+ 		 */
+ 		if (brcmf_pcie_read_reg32(devinfo, devinfo->reginfo->intmask) !=
+ 		    0xffffffff) {
+-			brcmf_pcie_send_mb_data(devinfo,
++			u32 mb_addr = devinfo->shared.htod_mb_data_addr;
++			int retry = 0;
++
++			brcmf_pcie_write_mb_data_raw(devinfo,
+ 				BRCMF_H2D_HOST_D0_INFORM_IN_USE |
+ 				BRCMF_H2D_HOST_D0_INFORM);
++			while (brcmf_pcie_read_tcm32(devinfo, mb_addr) &&
++			       retry++ < 10)
++				msleep(10);
++			if (brcmf_pcie_read_tcm32(devinfo, mb_addr))
++				brcmf_pcie_write_tcm32(devinfo, mb_addr, 0);
+ 			brcmf_bus_change_state(bus, BRCMF_BUS_UP);
+ 			brcmf_pcie_intr_enable(devinfo);
+ 			brcmf_pcie_fwcon_timer(devinfo, true);

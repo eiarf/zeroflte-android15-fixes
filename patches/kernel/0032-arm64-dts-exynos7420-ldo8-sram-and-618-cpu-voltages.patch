@@ -1,0 +1,242 @@
+From: eiarf <eiarf@users.noreply.github.com>
+Subject: [PATCH 32/32] arm64: dts: exynos7420: add S2MPS15 LDO8 (1.025V) and 6.18 Apollo/Atlas voltages
+
+Live crash forensics on zeroflte (6.6.144-4k #5 with patch 0031) with
+printk=8 and console_suspend=N proved that even with cpu-c2-a53 disabled
+(crash_0052) or policy0 locked to 1200 MHz (crash_0055), Apollo (CPU 5-7)
+still suffered single-bit read corruptions within 0.25-1.07s of deep-sleep
+exit:
+  - crash_0048 (CPU 7): ipi_handler+0x4 read 0xd503233b vs 0xd503233f (bit 2)
+  - crash_0052 (CPU 6): CFI read 0x00000000 at [x8 - 4]
+  - crash_0055 (CPU 5): fpsimd_cpu_pm_notifier CFI read 0x284cec24 vs 0x2a4cec24 (bit 25)
+
+Comparing our live device regulators and DTB against farovitus_618_dt.img
+revealed three missing power-rail configurations:
+  1. S2MPS15 LDO8 (vdd_ldo8) was missing from our DTS, leaving it at
+     S-Boot's 850 mV (0.85 V) instead of 1025 mV (1.025 V, regulator-always-on).
+  2. LDO20 (VDD20_1P8_AP) lacked regulator-always-on.
+  3. farovitus_618 raises Apollo 400-1200 MHz to 825-1106.25 mV (vs 800-1025 mV)
+     and Atlas 800-1500 MHz to 931.25-1050 mV (vs 900-1012.5 mV).
+
+Add vdd_ldo8 (1025 mV, always-on), mark LDO20 always-on, and adopt the
+farovitus_618 Apollo/Atlas voltage curves while preserving opp-suspend;
+on 1200 MHz and ASV0+EMA rails on bus_int/bus_disp/dmc/gpu.
+
+Signed-off-by: eiarf <eiarf@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/exynos/exynos7.dtsi                       | 34 +++++++++++++++++-----------------
+ arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi |  9 +++++++++
+ arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts            | 12 ++++++------
+ 3 files changed, 32 insertions(+), 23 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7.dtsi b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos7.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+@@ -250,57 +250,57 @@
+ 
+ 		opp-800000000 {
+ 			opp-hz = /bits/ 64 <800000000>;
+-			opp-microvolt = <900000>;
++			opp-microvolt = <931250>;
+ 			opp-microwatt = <261750>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-900000000 {
+ 			opp-hz = /bits/ 64 <900000000>;
+-			opp-microvolt = <900000>;
++			opp-microvolt = <943750>;
+ 			opp-microwatt = <304500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1000000000 {
+ 			opp-hz = /bits/ 64 <1000000000>;
+-			opp-microvolt = <900000>;
++			opp-microvolt = <956250>;
+ 			opp-microwatt = <359500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1100000000 {
+ 			opp-hz = /bits/ 64 <1100000000>;
+-			opp-microvolt = <900000>;
++			opp-microvolt = <968750>;
+ 			opp-microwatt = <428250>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1200000000 {
+ 			opp-hz = /bits/ 64 <1200000000>;
+-			opp-microvolt = <925000>;
++			opp-microvolt = <981250>;
+ 			opp-microwatt = <493250>;
+ 			clock-latency-ns = <500000>;
+ 			opp-suspend;
+ 		};
+ 
+ 		opp-1300000000 {
+ 			opp-hz = /bits/ 64 <1300000000>;
+-			opp-microvolt = <950000>;
++			opp-microvolt = <1000000>;
+ 			opp-microwatt = <563250>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1400000000 {
+ 			opp-hz = /bits/ 64 <1400000000>;
+-			opp-microvolt = <981250>;
++			opp-microvolt = <1018750>;
+ 			opp-microwatt = <654000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1500000000 {
+ 			opp-hz = /bits/ 64 <1500000000>;
+-			opp-microvolt = <1012500>;
++			opp-microvolt = <1050000>;
+ 			opp-microwatt = <737000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+@@ -333,63 +333,63 @@
+ 
+ 		opp-400000000 {
+ 			opp-hz = /bits/ 64 <400000000>;
+-			opp-microvolt = <800000>;
++			opp-microvolt = <825000>;
+ 			opp-microwatt = <25000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-500000000 {
+ 			opp-hz = /bits/ 64 <500000000>;
+-			opp-microvolt = <806250>;
++			opp-microvolt = <856250>;
+ 			opp-microwatt = <35000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-600000000 {
+ 			opp-hz = /bits/ 64 <600000000>;
+-			opp-microvolt = <818750>;
++			opp-microvolt = <887500>;
+ 			opp-microwatt = <43000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-700000000 {
+ 			opp-hz = /bits/ 64 <700000000>;
+-			opp-microvolt = <843750>;
++			opp-microvolt = <918750>;
+ 			opp-microwatt = <54000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-800000000 {
+ 			opp-hz = /bits/ 64 <800000000>;
+-			opp-microvolt = <875000>;
++			opp-microvolt = <950000>;
+ 			opp-microwatt = <66000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-900000000 {
+ 			opp-hz = /bits/ 64 <900000000>;
+-			opp-microvolt = <912500>;
++			opp-microvolt = <987500>;
+ 			opp-microwatt = <81000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1000000000 {
+ 			opp-hz = /bits/ 64 <1000000000>;
+-			opp-microvolt = <950000>;
++			opp-microvolt = <1025000>;
+ 			opp-microwatt = <96000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1104000000 {
+ 			opp-hz = /bits/ 64 <1104000000>;
+-			opp-microvolt = <987500>;
++			opp-microvolt = <1068750>;
+ 			opp-microwatt = <117000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1200000000 {
+ 			opp-hz = /bits/ 64 <1200000000>;
+-			opp-microvolt = <1025000>;
++			opp-microvolt = <1106250>;
+ 			opp-microwatt = <140250>;
+ 			clock-latency-ns = <500000>;
+ 			opp-suspend;
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+@@ -98,6 +98,14 @@
+ 					regulator-boot-on;
+ 				};
+ 
++				vdd_ldo8: LDO8 {
++					regulator-name = "vdd_ldo8";
++					regulator-min-microvolt = <1025000>;
++					regulator-max-microvolt = <1025000>;
++					regulator-always-on;
++					regulator-boot-on;
++				};
++
+ 				tsp_io_ldo15: LDO15 {
+ 					regulator-name = "tsp_io";
+ 					regulator-min-microvolt = <1850000>;
+@@ -122,6 +130,7 @@
+ 					regulator-name = "VDD20_1P8_AP";
+ 					regulator-min-microvolt = <1800000>;
+ 					regulator-max-microvolt = <1800000>;
++					regulator-always-on;
+ 					regulator-boot-on;
+ 				};
+ 
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+@@ -1382,31 +1382,31 @@
+ 
+ 		opp-266000000 {
+ 			opp-hz = /bits/ 64 <266000000>;
+-			opp-microvolt = <825000>;
++			opp-microvolt = <900000>;
+ 		};
+ 
+ 		opp-350000000 {
+ 			opp-hz = /bits/ 64 <350000000>;
+-			opp-microvolt = <825000>;
++			opp-microvolt = <900000>;
+ 		};
+ 
+ 		opp-420000000 {
+ 			opp-hz = /bits/ 64 <420000000>;
+-			opp-microvolt = <831250>;
++			opp-microvolt = <906250>;
+ 		};
+ 
+ 		opp-544000000 {
+ 			opp-hz = /bits/ 64 <544000000>;
+-			opp-microvolt = <850000>;
++			opp-microvolt = <950000>;
+ 		};
+ 
+ 		opp-600000000 {
+ 			opp-hz = /bits/ 64 <600000000>;
+-			opp-microvolt = <875000>;
++			opp-microvolt = <950000>;
+ 		};
+ 
+ 		opp-700000000 {
+ 			opp-hz = /bits/ 64 <700000000>;
+-			opp-microvolt = <900000>;
++			opp-microvolt = <950000>;
+ 		};
+ 	};
+-- 
+2.43.0
