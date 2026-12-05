@@ -1,0 +1,111 @@
+From: eiarf <eiarf@users.noreply.github.com>
+Subject: [PATCH 30/30] arm64: dts: exynos7: restore ASV0-safe Cortex-A57 (Atlas) OPP voltages
+
+Patch 0008 undervolted cpu_atlas_opp_table (Cortex-A57, CPUs 4-7) by
+-43.75 mV to -87.5 mV below the stock ASV0 table. Patch 0024 restored
+ASV0 voltages for GPU and Cortex-A53 (Apollo), leaving Atlas undervolted.
+
+When foreground cpuset (0-6) and policy1 scaling_max_freq are opened up
+for UI smoothness, ASV0 silicon (main_asv_group = 0) hits Hard LOCKUP on
+CPU 7 / secondary CPUs 6-7 under active workloads. Restore the full
+stock ASV0 voltage table on cpu_atlas_opp_table (800-1800 MHz).
+
+Signed-off-by: eiarf <eiarf@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/exynos/exynos7.dtsi | 22 +++++++++++-----------
+ 1 file changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7.dtsi b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos7.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+@@ -250,77 +250,77 @@ cpu_atlas_opp_table: opp-table-atlas {
+ 
+ 		opp-800000000 {
+ 			opp-hz = /bits/ 64 <800000000>;
+-			opp-microvolt = <781250>;
++			opp-microvolt = <825000>;
+ 			opp-microwatt = <261750>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-900000000 {
+ 			opp-hz = /bits/ 64 <900000000>;
+-			opp-microvolt = <800000>;
++			opp-microvolt = <850000>;
+ 			opp-microwatt = <304500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1000000000 {
+ 			opp-hz = /bits/ 64 <1000000000>;
+-			opp-microvolt = <818750>;
++			opp-microvolt = <875000>;
+ 			opp-microwatt = <359500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1100000000 {
+ 			opp-hz = /bits/ 64 <1100000000>;
+-			opp-microvolt = <843750>;
++			opp-microvolt = <900000>;
+ 			opp-microwatt = <428250>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1200000000 {
+ 			opp-hz = /bits/ 64 <1200000000>;
+-			opp-microvolt = <868750>;
++			opp-microvolt = <925000>;
+ 			opp-microwatt = <493250>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1300000000 {
+ 			opp-hz = /bits/ 64 <1300000000>;
+-			opp-microvolt = <887500>;
++			opp-microvolt = <950000>;
+ 			opp-microwatt = <563250>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1400000000 {
+ 			opp-hz = /bits/ 64 <1400000000>;
+-			opp-microvolt = <912500>;
++			opp-microvolt = <981250>;
+ 			opp-microwatt = <654000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1500000000 {
+ 			opp-hz = /bits/ 64 <1500000000>;
+-			opp-microvolt = <937500>;
++			opp-microvolt = <1012500>;
+ 			opp-microwatt = <737000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1600000000 {
+ 			opp-hz = /bits/ 64 <1600000000>;
+-			opp-microvolt = <968750>;
++			opp-microvolt = <1043750>;
+ 			opp-microwatt = <855000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1704000000 {
+ 			opp-hz = /bits/ 64 <1704000000>;
+-			opp-microvolt = <1000000>;
++			opp-microvolt = <1081250>;
+ 			opp-microwatt = <989750>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1800000000 {
+ 			opp-hz = /bits/ 64 <1800000000>;
+-			opp-microvolt = <1031250>;
++			opp-microvolt = <1118750>;
+ 			opp-microwatt = <1156750>;
+ 			clock-latency-ns = <500000>;
+ 		};
+-- 
+2.43.0
