@@ -119,7 +119,15 @@ public:
     // Copies non-cacheable DMA-BUF RAW10 data into a cache-backed buffer once per frame.
     const uint16_t* stageRaw(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t rawStrideBytes);
     int32_t stagedStrideBytes() const { return stagedW_ * 2; }
+
+    // Copies non-cacheable DMA-BUF NV12/NV21 (Hardware FIMC-IS ISP) once per frame.
+    const uint8_t* stageNv12(const uint8_t* src, int32_t w, int32_t h, int32_t strideBytes);
     void releaseScratchBuffers();
+
+    bool processNv12Output(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                           int32_t activeW, int32_t activeH,
+                           const AeAwbResult& meta, const IspRequestParams& params,
+                           const LockedOutput& dst, int32_t* outBlobSizeBytes = nullptr);
 
     bool processOutput(const uint16_t* raw, int32_t rawW, int32_t rawH, int32_t rawStrideBytes,
                        int32_t activeW, int32_t activeH, BayerPattern pattern,
@@ -150,8 +158,22 @@ private:
                    const AeAwbResult& gains, int blackLevel, const LockedOutput& dst,
                    int32_t* outBlobSizeBytes);
 
+    bool writeNv12ToRgba(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                         float cropX, float cropY, float cropW, float cropH,
+                         const LockedOutput& dst);
+
+    bool writeNv12ToYuv(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                        float cropX, float cropY, float cropW, float cropH,
+                        const LockedOutput& dst);
+
+    bool writeNv12ToJpeg(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                         float cropX, float cropY, float cropW, float cropH,
+                         const IspRequestParams& params, const AeAwbResult& meta,
+                         const LockedOutput& dst, int32_t* outBlobSizeBytes);
+
     std::array<uint8_t, 1024> gammaLut_{};
     std::vector<uint16_t> cachedRaw_;
+    std::vector<uint8_t> cachedNv12_;
     std::vector<uint32_t> previewRgb_;
     int32_t stagedW_ = 0;
     const uint16_t* demosaicSrc_ = nullptr;

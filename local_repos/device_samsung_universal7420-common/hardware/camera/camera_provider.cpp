@@ -20,13 +20,13 @@ ScopedAStatus serviceErr(CamStatus s, const char* msg = "") {
 }  // namespace
 
 bool AidlCameraProvider::init() {
-    // Kernel camera drivers (especially s5c73c2 companion firmware over SPI) finish
-    // probing asynchronously relative to init class_start; wait up to 12s for both pipelines.
+    // Kernel camera drivers (especially s5c73c2 companion firmware over SPI and exynos7-fimc-is)
+    // probe asynchronously relative to init class_start; poll quickly (100ms) up to 6s.
     std::vector<V4l2DeviceNodes> nodesList;
-    for (int attempt = 0; attempt < 48; ++attempt) {
+    for (int attempt = 0; attempt < 60; ++attempt) {
         nodesList = discoverV4l2Cameras();
         if (nodesList.size() >= 2) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     if (nodesList.empty()) {
         nodesList = discoverV4l2Cameras();
@@ -53,8 +53,12 @@ bool AidlCameraProvider::init() {
         });
         cameraNames_.push_back(name);
         devices_.emplace(name, std::move(dev));
-        ALOGI("Registered camera interface: %s (sensor=%s %dx%d)",
-              name.c_str(), n.sensorName.c_str(), n.fullWidth, n.fullHeight);
+        ALOGI("Registered camera interface: %s (sensor=%s mode=%s max=%dx%d dev=%s)",
+              name.c_str(), n.sensorName.c_str(),
+              n.hasHwIsp ? "HW-FIMC-IS" : "SoftISP",
+              n.hasHwIsp ? n.ispMaxWidth : n.fullWidth,
+              n.hasHwIsp ? n.ispMaxHeight : n.fullHeight,
+              n.videoDev.c_str());
     }
 
     if (devices_.empty()) {

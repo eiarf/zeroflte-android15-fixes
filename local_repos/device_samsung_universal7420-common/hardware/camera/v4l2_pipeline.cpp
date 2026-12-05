@@ -14,14 +14,37 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <system/camera_metadata.h>
 #include <unistd.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <unordered_map>
 
 namespace s6cam {
 
 namespace {
+
+// Hardware FIMC-IS ISP (exynos7-fimc-is.ko) V4L2 custom controls on /dev/video40 & /dev/video41
+constexpr uint32_t kCidIspAfState   = 0x00982904U;  // RO volatile: firmware AF state (0..7)
+constexpr uint32_t kCidIspFpsMin    = 0x00982905U;  // RW: AE min FPS (1..30)
+constexpr uint32_t kCidIspFpsMax    = 0x00982906U;  // RW: AE max FPS (1..30)
+constexpr uint32_t kCidIspExposure  = 0x00982907U;  // RO volatile: reported exposure (us)
+constexpr uint32_t kCidIspIso       = 0x00982908U;  // RO volatile: reported ISO
+
+// Standard V4L2 camera controls used by exynos7-fimc-is.ko (numeric fallbacks for older headers)
+constexpr uint32_t kCidExposureAuto     = 0x009a0901U;  // V4L2_CID_EXPOSURE_AUTO (0=AUTO, 1=MANUAL)
+constexpr uint32_t kCidExposureUs       = 0x00980911U;  // V4L2_CID_EXPOSURE (14..100000 us)
+constexpr uint32_t kCidIsoAuto          = 0x009a0918U;  // V4L2_CID_ISO_SENSITIVITY_AUTO (0=MANUAL, 1=AUTO)
+constexpr uint32_t kCidIsoValue         = 0x009e0903U;  // V4L2_CID_ANALOGUE_GAIN (100..1600 ISO)
+constexpr uint32_t kCidAwbAuto          = 0x0098090cU;  // V4L2_CID_AUTO_WHITE_BALANCE (0/1)
+constexpr uint32_t kCidWbTemp           = 0x0098091aU;  // V4L2_CID_WHITE_BALANCE_TEMPERATURE (2300..10000 K)
+constexpr uint32_t kCidAeBias           = 0x009a0913U;  // V4L2_CID_AUTO_EXPOSURE_BIAS (menu 0..8)
+constexpr uint32_t kCidFocusAbsolute    = 0x009a090aU;  // V4L2_CID_FOCUS_ABSOLUTE (0..1000)
+constexpr uint32_t kCidFocusAuto        = 0x009a090cU;  // V4L2_CID_FOCUS_AUTO (0/1)
+constexpr uint32_t kCidAutoFocusStart   = 0x009a091cU;  // V4L2_CID_AUTO_FOCUS_START
+constexpr uint32_t kCidAutoFocusStop    = 0x009a091dU;  // V4L2_CID_AUTO_FOCUS_STOP
+constexpr uint32_t kCidAutoFocusStatus  = 0x009a091eU;  // V4L2_CID_AUTO_FOCUS_STATUS
 
 bool writeOisSysfs(const char* val) {
     int fd = open("/sys/class/camera/ois/ois_power", O_WRONLY | O_CLOEXEC);
@@ -63,6 +86,27 @@ inline uint64_t devKey(uint32_t maj, uint32_t min) {
     return (static_cast<uint64_t>(maj) << 32) | min;
 }
 
+void probeIspMaxSize(const std::string& videoPath, int32_t* outMaxW, int32_t* outMaxH) {
+    int fd = open(videoPath.c_str(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) return;
+
+    struct v4l2_frmsizeenum fse{};
+    fse.index = 0;
+    fse.pixel_format = V4L2_PIX_FMT_NV12;
+    if (xioctl(fd, VIDIOC_ENUM_FRAMESIZES, &fse) == 0) {
+        if (fse.type == V4L2_FRMSIZE_TYPE_STEPWISE &&
+            fse.stepwise.max_width >= 352 && fse.stepwise.max_height >= 192) {
+            *outMaxW = static_cast<int32_t>(fse.stepwise.max_width);
+            *outMaxH = static_cast<int32_t>(fse.stepwise.max_height);
+        } else if (fse.type == V4L2_FRMSIZE_TYPE_DISCRETE &&
+                   fse.discrete.width >= 352 && fse.discrete.height >= 192) {
+            *outMaxW = static_cast<int32_t>(fse.discrete.width);
+            *outMaxH = static_cast<int32_t>(fse.discrete.height);
+        }
+    }
+    close(fd);
+}
+
 bool inspectMediaDevice(const std::string& mediaPath,
                         const std::unordered_map<uint64_t, std::string>& videoNodes,
                         const std::unordered_map<uint64_t, std::string>& subdevNodes,
@@ -80,7 +124,10 @@ bool inspectMediaDevice(const std::string& mediaPath,
     n.mediaDev = mediaPath;
     bool foundSensor = false;
     bool foundCsis = false;
-    bool foundVideo = false;
+    bool foundRawVideo = false;
+    bool foundIspVideo = false;
+    std::string ispDev;
+    uint32_t ispEntId = 0;
 
     uint32_t eid = 0;
     while (true) {
@@ -101,6 +148,8 @@ bool inspectMediaDevice(const std::string& mediaPath,
                 n.pattern = BayerPattern::GRBG;
                 n.mbusCode = MEDIA_BUS_FMT_SGRBG10_1X10;
                 n.v4l2PixFmt = V4L2_PIX_FMT_SGRBG10;
+                n.sensorPreviewWidth = 2664;
+                n.sensorPreviewHeight = 1500;
                 n.previewWidth = 2664;
                 n.previewHeight = 1500;
                 n.fullWidth = 5328;
@@ -118,6 +167,8 @@ bool inspectMediaDevice(const std::string& mediaPath,
                 n.pattern = BayerPattern::GRBG;
                 n.mbusCode = MEDIA_BUS_FMT_SGRBG10_1X10;
                 n.v4l2PixFmt = V4L2_PIX_FMT_SGRBG10;
+                n.sensorPreviewWidth = 2608;
+                n.sensorPreviewHeight = 1960;
                 n.previewWidth = 2608;
                 n.previewHeight = 1960;
                 n.fullWidth = 2608;
@@ -131,12 +182,20 @@ bool inspectMediaDevice(const std::string& mediaPath,
                 n.csisEntityId = ent.id;
                 foundCsis = true;
             }
+        } else if (std::strstr(ent.name, "exynos7-is-scp") != nullptr ||
+                   std::strstr(ent.name, "is-scp") != nullptr) {
+            auto it = videoNodes.find(dk);
+            if (it != videoNodes.end()) {
+                ispDev = it->second;
+                ispEntId = ent.id;
+                foundIspVideo = true;
+            }
         } else if (std::strstr(ent.name, ".fimc-lite") != nullptr) {
             auto it = videoNodes.find(dk);
             if (it != videoNodes.end()) {
-                n.videoDev = it->second;
-                n.videoEntityId = ent.id;
-                foundVideo = true;
+                n.rawVideoDev = it->second;
+                n.rawVideoEntityId = ent.id;
+                foundRawVideo = true;
             }
         } else if (ent.type == MEDIA_ENT_T_V4L2_SUBDEV_LENS ||
                    std::strncmp(ent.name, "ak73", 4) == 0) {
@@ -149,11 +208,33 @@ bool inspectMediaDevice(const std::string& mediaPath,
     }
 
     close(mfd);
-    if (foundSensor && foundCsis && foundVideo) {
-        *out = n;
-        return true;
+    if (!foundSensor || !foundCsis || (!foundIspVideo && !foundRawVideo)) {
+        return false;
     }
-    return false;
+
+    if (foundIspVideo && access(ispDev.c_str(), R_OK | W_OK) == 0) {
+        n.hasHwIsp = true;
+        n.videoDev = ispDev;
+        n.videoEntityId = ispEntId;
+        n.v4l2PixFmt = V4L2_PIX_FMT_NV12;
+        n.ispMaxWidth = 1920;
+        n.ispMaxHeight = 1080;
+        probeIspMaxSize(ispDev, &n.ispMaxWidth, &n.ispMaxHeight);
+        if (n.isFront) {
+            n.previewWidth = std::min<int32_t>(1440, n.ispMaxWidth) & ~15;
+            n.previewHeight = std::min<int32_t>(1080, n.ispMaxHeight) & ~1;
+        } else {
+            n.previewWidth = std::min<int32_t>(1920, n.ispMaxWidth) & ~15;
+            n.previewHeight = std::min<int32_t>(1080, n.ispMaxHeight) & ~1;
+        }
+    } else {
+        n.hasHwIsp = false;
+        n.videoDev = n.rawVideoDev;
+        n.videoEntityId = n.rawVideoEntityId;
+    }
+
+    *out = n;
+    return true;
 }
 
 }  // namespace
@@ -187,11 +268,14 @@ std::vector<V4l2DeviceNodes> discoverV4l2Cameras() {
             if (!n.isFront && n.lensSubdev.empty() && !fallbackLens.empty()) {
                 n.lensSubdev = fallbackLens;
             }
-            ALOGI("Discovered camera %d (%s): media=%s sensor=%s(id=%u) csis=%s(id=%u) video=%s(id=%u) lens=%s",
-                  n.cameraId, n.sensorName.c_str(), n.mediaDev.c_str(),
+            ALOGI("Discovered camera %d (%s, hwIsp=%d max=%dx%d): media=%s sensor=%s(id=%u) "
+                  "csis=%s(id=%u) video=%s(id=%u) raw=%s(id=%u) lens=%s",
+                  n.cameraId, n.sensorName.c_str(), n.hasHwIsp ? 1 : 0,
+                  n.ispMaxWidth, n.ispMaxHeight, n.mediaDev.c_str(),
                   n.sensorSubdev.c_str(), n.sensorEntityId,
                   n.csisSubdev.c_str(), n.csisEntityId,
                   n.videoDev.c_str(), n.videoEntityId,
+                  n.rawVideoDev.empty() ? "none" : n.rawVideoDev.c_str(), n.rawVideoEntityId,
                   n.lensSubdev.empty() ? "none" : n.lensSubdev.c_str());
             found.push_back(n);
         }
@@ -225,7 +309,7 @@ bool V4l2Pipeline::openNodes() {
         return false;
     }
 
-    if (!nodes_.lensSubdev.empty()) {
+    if (!nodes_.hasHwIsp && !nodes_.lensSubdev.empty()) {
         lensFd_ = open(nodes_.lensSubdev.c_str(), O_RDWR | O_CLOEXEC);
         if (lensFd_ < 0) {
             ALOGW("Optional lens subdev %s open failed: %s", nodes_.lensSubdev.c_str(), strerror(errno));
@@ -236,6 +320,16 @@ bool V4l2Pipeline::openNodes() {
     lastExpo_ = -1;
     lastAgain_ = -1;
     lastDgain_ = -1;
+    lastIspEvIdx_ = -100;
+    lastIspAeManual_ = -1;
+    lastIspManualExpUs_ = -1;
+    lastIspIsoAuto_ = -1;
+    lastIspManualIso_ = -1;
+    lastIspAwbAuto_ = -1;
+    lastIspWbTemp_ = -1;
+    lastIspFocusAuto_ = -1;
+    lastIspManualFocus_ = -1;
+    lastIspAfTrigger_ = 0;
     return true;
 }
 
@@ -261,11 +355,14 @@ void V4l2Pipeline::closeNodes() {
 
 bool V4l2Pipeline::setPipelineLinks(bool enable) {
     if (mediaFd_ < 0) return false;
-    auto isOwnEntity = [&](uint32_t id) {
+    auto isActiveEntity = [&](uint32_t id) {
         return id != 0 && (id == nodes_.sensorEntityId ||
                            id == nodes_.csisEntityId ||
                            id == nodes_.videoEntityId ||
                            id == nodes_.lensEntityId);
+    };
+    auto isGraphEntity = [&](uint32_t id) {
+        return isActiveEntity(id) || (nodes_.hasHwIsp && id != 0 && id == nodes_.rawVideoEntityId);
     };
 
     uint32_t eid = 0;
@@ -274,7 +371,7 @@ bool V4l2Pipeline::setPipelineLinks(bool enable) {
         ent.id = eid | MEDIA_ENT_ID_FLAG_NEXT;
         if (xioctl(mediaFd_, MEDIA_IOC_ENUM_ENTITIES, &ent) < 0) break;
         eid = ent.id;
-        if (ent.links == 0 || !isOwnEntity(ent.id)) continue;
+        if (ent.links == 0 || !isGraphEntity(ent.id)) continue;
 
         std::vector<struct media_link_desc> links(ent.links);
         std::vector<struct media_pad_desc> pads(ent.pads);
@@ -286,15 +383,22 @@ bool V4l2Pipeline::setPipelineLinks(bool enable) {
 
         for (auto link : links) {
             if (link.flags & MEDIA_LNK_FL_IMMUTABLE) continue;
-            if (!isOwnEntity(link.source.entity) || !isOwnEntity(link.sink.entity)) continue;
+            if (!isGraphEntity(link.source.entity) || !isGraphEntity(link.sink.entity)) continue;
+
+            // In HW ISP mode, keep the raw fimc-lite link disabled so OTF feeds FIMC-IS cleanly.
+            const bool isRawSinkLink =
+                nodes_.hasHwIsp && nodes_.rawVideoEntityId != 0 &&
+                (link.sink.entity == nodes_.rawVideoEntityId || link.source.entity == nodes_.rawVideoEntityId);
+            const bool wantEnabled = enable && !isRawSinkLink;
             const bool isEnabled = (link.flags & MEDIA_LNK_FL_ENABLED) != 0;
-            if (enable && !isEnabled) {
+
+            if (wantEnabled && !isEnabled) {
                 link.flags |= MEDIA_LNK_FL_ENABLED;
                 if (xioctl(mediaFd_, MEDIA_IOC_SETUP_LINK, &link) < 0) {
                     ALOGW("MEDIA_IOC_SETUP_LINK(enable %u->%u) failed: %s",
                           link.source.entity, link.sink.entity, strerror(errno));
                 }
-            } else if (!enable && isEnabled) {
+            } else if (!wantEnabled && isEnabled) {
                 link.flags &= ~MEDIA_LNK_FL_ENABLED;
                 if (xioctl(mediaFd_, MEDIA_IOC_SETUP_LINK, &link) < 0) {
                     ALOGW("MEDIA_IOC_SETUP_LINK(disable %u->%u) failed: %s",
@@ -314,7 +418,8 @@ bool V4l2Pipeline::disableMediaLinks() {
     return setPipelineLinks(false);
 }
 
-bool V4l2Pipeline::setSubdevPadFormat(int fd, uint32_t pad, int32_t width, int32_t height, uint32_t code) {
+bool V4l2Pipeline::setSubdevPadFormat(int fd, uint32_t pad, int32_t width, int32_t height,
+                                      uint32_t code, uint32_t* outAppliedCode) {
     struct v4l2_subdev_format sfmt{};
     sfmt.which = V4L2_SUBDEV_FORMAT_ACTIVE;
     sfmt.pad = pad;
@@ -327,35 +432,65 @@ bool V4l2Pipeline::setSubdevPadFormat(int fd, uint32_t pad, int32_t width, int32
               fd, pad, width, height, code, strerror(errno));
         return false;
     }
+    if (outAppliedCode) {
+        *outAppliedCode = sfmt.format.code;
+    }
     return true;
 }
 
 bool V4l2Pipeline::startStream(int32_t width, int32_t height, uint32_t reqBufCount) {
     if (videoFd_ < 0 && !openNodes()) return false;
-    if (streaming_ && curW_ == width && curH_ == height) return true;
+
+    int32_t reqW = width;
+    int32_t reqH = height;
+    if (nodes_.hasHwIsp) {
+        reqW = std::clamp<int32_t>((reqW + 15) & ~15, 352, nodes_.ispMaxWidth & ~15);
+        reqH = std::clamp<int32_t>((reqH + 1) & ~1, 192, nodes_.ispMaxHeight & ~1);
+        if (reqBufCount < 4) reqBufCount = 4;  // Match scp_shots_ahead=3 + 1 userspace buffer
+    }
+
+    if (streaming_ && curW_ == reqW && curH_ == reqH) return true;
 
     stopStream();
     enableMediaLinks();
 
-    if (!setSubdevPadFormat(sensorFd_, 0, width, height, nodes_.mbusCode)) return false;
-    if (!setSubdevPadFormat(csisFd_, 0, width, height, nodes_.mbusCode)) return false;
-    if (!setSubdevPadFormat(csisFd_, 1, width, height, nodes_.mbusCode)) return false;
+    int32_t sensorW = nodes_.hasHwIsp ? nodes_.sensorPreviewWidth : reqW;
+    int32_t sensorH = nodes_.hasHwIsp ? nodes_.sensorPreviewHeight : reqH;
+    if (nodes_.hasHwIsp && !nodes_.isFront &&
+        (reqW > nodes_.sensorPreviewWidth || reqH > nodes_.sensorPreviewHeight)) {
+        sensorW = nodes_.fullWidth;
+        sensorH = nodes_.fullHeight;
+    }
+
+    uint32_t appliedCode = nodes_.mbusCode;
+    if (!setSubdevPadFormat(sensorFd_, 0, sensorW, sensorH, nodes_.mbusCode, &appliedCode)) return false;
+    if (!setSubdevPadFormat(csisFd_, 0, sensorW, sensorH, appliedCode)) return false;
+    if (!setSubdevPadFormat(csisFd_, 1, sensorW, sensorH, appliedCode)) return false;
 
     struct v4l2_format vfmt{};
     vfmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-    vfmt.fmt.pix.width = static_cast<uint32_t>(width);
-    vfmt.fmt.pix.height = static_cast<uint32_t>(height);
+    vfmt.fmt.pix.width = static_cast<uint32_t>(reqW);
+    vfmt.fmt.pix.height = static_cast<uint32_t>(reqH);
     vfmt.fmt.pix.pixelformat = nodes_.v4l2PixFmt;
     vfmt.fmt.pix.field = V4L2_FIELD_NONE;
     if (xioctl(videoFd_, VIDIOC_S_FMT, &vfmt) < 0) {
-        ALOGE("VIDIOC_S_FMT(%dx%d fourcc=0x%x) failed: %s", width, height, nodes_.v4l2PixFmt, strerror(errno));
+        ALOGE("VIDIOC_S_FMT(%dx%d fourcc=0x%x) failed: %s",
+              reqW, reqH, nodes_.v4l2PixFmt, strerror(errno));
         return false;
     }
 
     curW_ = static_cast<int32_t>(vfmt.fmt.pix.width);
     curH_ = static_cast<int32_t>(vfmt.fmt.pix.height);
+    curPixFmt_ = vfmt.fmt.pix.pixelformat;
     curStrideBytes_ = static_cast<int32_t>(vfmt.fmt.pix.bytesperline);
-    if (curStrideBytes_ < curW_ * 2) curStrideBytes_ = curW_ * 2;
+    if (nodes_.hasHwIsp) {
+        if (curStrideBytes_ < curW_) curStrideBytes_ = curW_;
+        // Allow hardware AE to ramp smoothly between 15 fps (low light) and 30 fps (daylight)
+        setCtrl(videoFd_, kCidIspFpsMin, 15);
+        setCtrl(videoFd_, kCidIspFpsMax, 30);
+    } else {
+        if (curStrideBytes_ < curW_ * 2) curStrideBytes_ = curW_ * 2;
+    }
 
     struct v4l2_requestbuffers req{};
     req.count = reqBufCount;
@@ -400,7 +535,8 @@ bool V4l2Pipeline::startStream(int32_t width, int32_t height, uint32_t reqBufCou
 
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     if (xioctl(videoFd_, VIDIOC_STREAMON, &type) < 0) {
-        ALOGE("VIDIOC_STREAMON failed: %s", strerror(errno));
+        ALOGE("VIDIOC_STREAMON(hwIsp=%d %dx%d) failed: %s",
+              nodes_.hasHwIsp ? 1 : 0, curW_, curH_, strerror(errno));
         stopStream();
         return false;
     }
@@ -409,11 +545,22 @@ bool V4l2Pipeline::startStream(int32_t width, int32_t height, uint32_t reqBufCou
     lastExpo_ = -1;
     lastAgain_ = -1;
     lastDgain_ = -1;
-    if (!nodes_.isFront && !oisActive_) {
+    lastIspEvIdx_ = -100;
+    lastIspAeManual_ = -1;
+    lastIspManualExpUs_ = -1;
+    lastIspIsoAuto_ = -1;
+    lastIspManualIso_ = -1;
+    lastIspAwbAuto_ = -1;
+    lastIspWbTemp_ = -1;
+    lastIspFocusAuto_ = -1;
+    lastIspManualFocus_ = -1;
+    lastIspAfTrigger_ = 0;
+    if (!nodes_.isFront && !nodes_.hasHwIsp && !oisActive_) {
         oisActive_ = writeOisSysfs("1");
     }
-    ALOGI("Started stream cam%d %dx%d stride=%d bufs=%u", nodes_.cameraId, curW_, curH_,
-          curStrideBytes_, req.count);
+    ALOGI("Started stream cam%d hwIsp=%d %dx%d fourcc=0x%x stride=%d bufs=%u (sensor %dx%d)",
+          nodes_.cameraId, nodes_.hasHwIsp ? 1 : 0, curW_, curH_, curPixFmt_,
+          curStrideBytes_, req.count, sensorW, sensorH);
     return true;
 }
 
@@ -466,6 +613,15 @@ bool V4l2Pipeline::queryCtrl(int fd, uint32_t cid, int64_t* minV, int64_t* maxV,
     return true;
 }
 
+bool V4l2Pipeline::getCtrl(int fd, uint32_t cid, int32_t* outVal) {
+    if (fd < 0 || !outVal) return false;
+    struct v4l2_control c{};
+    c.id = cid;
+    if (xioctl(fd, VIDIOC_G_CTRL, &c) < 0) return false;
+    *outVal = c.value;
+    return true;
+}
+
 bool V4l2Pipeline::setCtrl(int fd, uint32_t cid, int32_t val) {
     if (fd < 0) return false;
     struct v4l2_control c{};
@@ -476,6 +632,7 @@ bool V4l2Pipeline::setCtrl(int fd, uint32_t cid, int32_t val) {
 
 SensorCtrlLimits V4l2Pipeline::querySensorLimits() {
     SensorCtrlLimits lim{};
+    if (nodes_.hasHwIsp) return lim;
     int64_t minV = 0, maxV = 0, defV = 0;
     if (queryCtrl(sensorFd_, V4L2_CID_EXPOSURE, &minV, &maxV, &defV, nullptr)) {
         lim.expoMin = static_cast<int32_t>(minV);
@@ -503,7 +660,7 @@ SensorCtrlLimits V4l2Pipeline::querySensorLimits() {
 }
 
 void V4l2Pipeline::applyExposureGain(int32_t exposureLines, int32_t again, int32_t dgain) {
-    if (sensorFd_ < 0) return;
+    if (nodes_.hasHwIsp || sensorFd_ < 0) return;
     if (exposureLines != lastExpo_) {
         if (setCtrl(sensorFd_, V4L2_CID_EXPOSURE, exposureLines)) lastExpo_ = exposureLines;
     }
@@ -515,7 +672,108 @@ void V4l2Pipeline::applyExposureGain(int32_t exposureLines, int32_t again, int32
     }
 }
 
+void V4l2Pipeline::applyIspControls(const IspRequestParams& p, bool hasAf) {
+    if (!nodes_.hasHwIsp || videoFd_ < 0) return;
+
+    // 1. Exposure compensation (-6..+6 in 1/3 EV -> driver 9-entry menu 0..8 for -2.0..+2.0 EV)
+    const int32_t evIdx = std::clamp<int32_t>(4 + static_cast<int32_t>(std::lround(p.aeExposureComp * 2.0 / 3.0)), 0, 8);
+    if (evIdx != lastIspEvIdx_) {
+        if (setCtrl(videoFd_, kCidAeBias, evIdx)) lastIspEvIdx_ = evIdx;
+    }
+
+    // 2. Manual vs Auto Exposure & ISO
+    const bool manualAe = (p.aeMode == ANDROID_CONTROL_AE_MODE_OFF || p.controlMode == ANDROID_CONTROL_MODE_OFF);
+    const int32_t aeModeVal = manualAe ? 1 : 0;  // 0=V4L2_EXPOSURE_AUTO, 1=V4L2_EXPOSURE_MANUAL
+    if (aeModeVal != lastIspAeManual_) {
+        if (setCtrl(videoFd_, kCidExposureAuto, aeModeVal)) lastIspAeManual_ = aeModeVal;
+    }
+    const int32_t isoAutoVal = manualAe ? 0 : 1;  // 1=AUTO, 0=MANUAL
+    if (isoAutoVal != lastIspIsoAuto_) {
+        if (setCtrl(videoFd_, kCidIsoAuto, isoAutoVal)) lastIspIsoAuto_ = isoAutoVal;
+    }
+    if (manualAe) {
+        const int32_t expUs = std::clamp<int32_t>(static_cast<int32_t>(p.manualExposureNs / 1000LL), 14, 100000);
+        if (expUs != lastIspManualExpUs_) {
+            if (setCtrl(videoFd_, kCidExposureUs, expUs)) lastIspManualExpUs_ = expUs;
+        }
+        const int32_t iso = std::clamp<int32_t>(p.manualSensitivity, 100, 1600);
+        if (iso != lastIspManualIso_) {
+            if (setCtrl(videoFd_, kCidIsoValue, iso)) lastIspManualIso_ = iso;
+        }
+    }
+
+    // 3. White balance (Auto vs preset Kelvin temperature)
+    const bool awbAuto = (p.awbMode == ANDROID_CONTROL_AWB_MODE_AUTO);
+    const int32_t awbVal = awbAuto ? 1 : 0;
+    if (awbVal != lastIspAwbAuto_) {
+        if (setCtrl(videoFd_, kCidAwbAuto, awbVal)) lastIspAwbAuto_ = awbVal;
+    }
+    if (!awbAuto) {
+        int32_t kelvin = 5500;
+        switch (p.awbMode) {
+            case ANDROID_CONTROL_AWB_MODE_INCANDESCENT:    kelvin = 2800; break;
+            case ANDROID_CONTROL_AWB_MODE_FLUORESCENT:     kelvin = 4200; break;
+            case ANDROID_CONTROL_AWB_MODE_DAYLIGHT:        kelvin = 5500; break;
+            case ANDROID_CONTROL_AWB_MODE_CLOUDY_DAYLIGHT: kelvin = 6800; break;
+            default:                                       kelvin = 5500; break;
+        }
+        if (kelvin != lastIspWbTemp_) {
+            if (setCtrl(videoFd_, kCidWbTemp, kelvin)) lastIspWbTemp_ = kelvin;
+        }
+    }
+
+    // 4. Hardware FIMC-IS Autofocus (CAF + tap-to-focus single shot + manual focus)
+    if (hasAf) {
+        const bool isCaf = (p.afMode == ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE ||
+                            p.afMode == ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+        const int32_t focusAutoVal = isCaf ? 1 : 0;
+        if (focusAutoVal != lastIspFocusAuto_) {
+            if (setCtrl(videoFd_, kCidFocusAuto, focusAutoVal)) lastIspFocusAuto_ = focusAutoVal;
+        }
+        if (p.afMode == ANDROID_CONTROL_AF_MODE_OFF) {
+            const int32_t fPos = std::clamp<int32_t>(
+                static_cast<int32_t>(std::lround((p.focusDistance / 10.0f) * 1000.0f)), 0, 1000);
+            if (fPos != lastIspManualFocus_) {
+                if (setCtrl(videoFd_, kCidFocusAbsolute, fPos)) lastIspManualFocus_ = fPos;
+            }
+        }
+        if (p.afTrigger == ANDROID_CONTROL_AF_TRIGGER_START &&
+            lastIspAfTrigger_ != ANDROID_CONTROL_AF_TRIGGER_START) {
+            setCtrl(videoFd_, kCidAutoFocusStart, 1);
+        } else if (p.afTrigger == ANDROID_CONTROL_AF_TRIGGER_CANCEL &&
+                   lastIspAfTrigger_ != ANDROID_CONTROL_AF_TRIGGER_CANCEL) {
+            setCtrl(videoFd_, kCidAutoFocusStop, 1);
+        }
+        lastIspAfTrigger_ = p.afTrigger;
+    }
+}
+
+bool V4l2Pipeline::readIspTelemetry(IspTelemetry* out) {
+    if (!nodes_.hasHwIsp || videoFd_ < 0 || !out) return false;
+    *out = IspTelemetry{};
+
+    int32_t expUs = 0;
+    if (getCtrl(videoFd_, kCidIspExposure, &expUs) && expUs > 0) {
+        out->exposureNs = static_cast<int64_t>(expUs) * 1000LL;
+    }
+    int32_t iso = 0;
+    if (getCtrl(videoFd_, kCidIspIso, &iso) && iso > 0) {
+        out->iso = iso;
+    }
+    int32_t afSt = 0;
+    if (getCtrl(videoFd_, kCidAutoFocusStatus, &afSt)) {
+        out->afStatus = static_cast<uint32_t>(afSt);
+    }
+    int32_t afRaw = 0;
+    if (getCtrl(videoFd_, kCidIspAfState, &afRaw)) {
+        out->afStateRaw = afRaw;
+    }
+    out->valid = true;
+    return true;
+}
+
 bool V4l2Pipeline::setFocusPos(int32_t focusPos) {
+    if (nodes_.hasHwIsp) return setCtrl(videoFd_, kCidFocusAbsolute, std::clamp(focusPos, 0, 1000));
     if (lensFd_ < 0) return false;
     if (!setCtrl(lensFd_, V4L2_CID_FOCUS_ABSOLUTE, focusPos)) {
         ALOGW("setFocusPos(%d) ioctl failed: %s", focusPos, strerror(errno));
@@ -525,6 +783,11 @@ bool V4l2Pipeline::setFocusPos(int32_t focusPos) {
 }
 
 bool V4l2Pipeline::getFocusRange(int32_t* minVal, int32_t* maxVal) {
+    if (nodes_.hasHwIsp) {
+        if (minVal) *minVal = 0;
+        if (maxVal) *maxVal = 1000;
+        return !nodes_.isFront;
+    }
     if (lensFd_ < 0) return false;
     int64_t lo = 0, hi = 0;
     if (!queryCtrl(lensFd_, V4L2_CID_FOCUS_ABSOLUTE, &lo, &hi, nullptr, nullptr)) return false;
@@ -576,7 +839,15 @@ bool V4l2Pipeline::dequeueFrame(RawFrameView* outFrame, int timeoutMs, bool drop
         }
     }
 
-    outFrame->data = static_cast<const uint16_t*>(buffers_[buf.index].ptr);
+    outFrame->isYuv = nodes_.hasHwIsp;
+    outFrame->pixFmt = curPixFmt_;
+    if (nodes_.hasHwIsp) {
+        outFrame->yuvData = static_cast<const uint8_t*>(buffers_[buf.index].ptr);
+        outFrame->data = nullptr;
+    } else {
+        outFrame->data = static_cast<const uint16_t*>(buffers_[buf.index].ptr);
+        outFrame->yuvData = nullptr;
+    }
     outFrame->width = curW_;
     outFrame->height = curH_;
     outFrame->strideBytes = curStrideBytes_;

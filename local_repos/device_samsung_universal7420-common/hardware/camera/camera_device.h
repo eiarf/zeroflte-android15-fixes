@@ -158,6 +158,10 @@ private:
     AeAwbController aeAwb_;
     SensorCtrlLimits sensorLimits_{};
     AfState af_{};
+    int32_t ispStreamW_ = 1920;
+    int32_t ispStreamH_ = 1080;
+    int64_t lastHwExposureNs_ = 16666666LL;
+    int32_t lastHwIso_ = 100;
     bool flashTorchActive_ = false;
     uint8_t lastFlashState_ = 0;
     uint32_t perfFrames_ = 0;

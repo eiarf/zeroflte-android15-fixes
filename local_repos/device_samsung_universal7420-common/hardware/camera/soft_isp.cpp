@@ -302,7 +302,7 @@ std::vector<uint8_t> buildExifApp1(int32_t orientationDeg, int64_t expoNs, int32
     b.insert(b.end(), mk, mk + sizeof(mk));
 
     patch32(modelOffPos, static_cast<uint32_t>(b.size() - tiffStart));
-    const char md[] = "SM-G920I";
+    const char md[] = "SM-G920F";
     b.insert(b.end(), md, md + sizeof(md));
     if ((b.size() & 1) != 0) b.push_back(0);
 
@@ -639,6 +639,8 @@ void SoftIsp::runParallel(int32_t height, const std::function<void(int32_t, int3
 void SoftIsp::releaseScratchBuffers() {
     cachedRaw_.clear();
     cachedRaw_.shrink_to_fit();
+    cachedNv12_.clear();
+    cachedNv12_.shrink_to_fit();
     previewRgb_.clear();
     previewRgb_.shrink_to_fit();
     stagedW_ = 0;
@@ -646,6 +648,404 @@ void SoftIsp::releaseScratchBuffers() {
     cachedCellW_ = 0;
     cachedCellH_ = 0;
     demosaicValid_ = false;
+}
+
+const uint8_t* SoftIsp::stageNv12(const uint8_t* src, int32_t w, int32_t h, int32_t strideBytes) {
+    if (!src || w < 16 || h < 16 || strideBytes < w) return nullptr;
+    const int32_t uvH = h / 2;
+    const size_t ySize = static_cast<size_t>(w) * h;
+    const size_t uvSize = static_cast<size_t>(w) * uvH;
+    const size_t need = ySize + uvSize;
+    if (cachedNv12_.size() < need) {
+        cachedNv12_.resize(need);
+    }
+    const uint8_t* srcUvBase = src + static_cast<size_t>(h) * strideBytes;
+    uint8_t* dstYBase = cachedNv12_.data();
+    uint8_t* dstUvBase = dstYBase + ySize;
+
+    auto copyPlane = [&](const uint8_t* sBase, uint8_t* dBase, int32_t rows) {
+        runParallel(rows, [&](int32_t y0, int32_t y1) {
+            for (int32_t y = y0; y < y1; ++y) {
+                const uint8_t* sRow = sBase + static_cast<size_t>(y) * strideBytes;
+                uint8_t* dRow = dBase + static_cast<size_t>(y) * w;
+                int32_t x = 0;
+#if defined(__aarch64__)
+                for (; x + 64 <= w; x += 64) {
+                    uint8x16_t v0 = vld1q_u8(sRow + x);
+                    uint8x16_t v1 = vld1q_u8(sRow + x + 16);
+                    uint8x16_t v2 = vld1q_u8(sRow + x + 32);
+                    uint8x16_t v3 = vld1q_u8(sRow + x + 48);
+                    vst1q_u8(dRow + x, v0);
+                    vst1q_u8(dRow + x + 16, v1);
+                    vst1q_u8(dRow + x + 32, v2);
+                    vst1q_u8(dRow + x + 48, v3);
+                }
+#endif
+                if (x < w) {
+                    std::memcpy(dRow + x, sRow + x, static_cast<size_t>(w - x));
+                }
+            }
+        });
+    };
+
+    copyPlane(src, dstYBase, h);
+    copyPlane(srcUvBase, dstUvBase, uvH);
+    return cachedNv12_.data();
+}
+
+bool SoftIsp::processNv12Output(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                                int32_t activeW, int32_t activeH,
+                                const AeAwbResult& meta, const IspRequestParams& params,
+                                const LockedOutput& dst, int32_t* outBlobSizeBytes) {
+    if (!nv12 || srcW < 16 || srcH < 16) return false;
+
+    float cropX = 0.0f, cropY = 0.0f, cropW = 0.0f, cropH = 0.0f;
+    computeAspectSafeCrop(srcW, srcH, activeW, activeH, dst.width, dst.height, params,
+                          cropX, cropY, cropW, cropH);
+
+    if (dst.format == HAL_PIXEL_FORMAT_BLOB) {
+        return writeNv12ToJpeg(nv12, srcW, srcH, isNv21, cropX, cropY, cropW, cropH,
+                               params, meta, dst, outBlobSizeBytes);
+    }
+    if (dst.isYcbcr) {
+        return writeNv12ToYuv(nv12, srcW, srcH, isNv21, cropX, cropY, cropW, cropH, dst);
+    }
+    return writeNv12ToRgba(nv12, srcW, srcH, isNv21, cropX, cropY, cropW, cropH, dst);
+}
+
+bool SoftIsp::writeNv12ToYuv(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                             float cropX, float cropY, float cropW, float cropH,
+                             const LockedOutput& dst) {
+    if (!dst.ycbcr.y || !dst.ycbcr.cb || !dst.ycbcr.cr || dst.width <= 0 || dst.height <= 0)
+        return false;
+
+    const uint8_t* srcY = nv12;
+    const uint8_t* srcUv = nv12 + static_cast<size_t>(srcW) * srcH;
+    const int32_t srcHalfW = srcW / 2;
+    const int32_t srcHalfH = srcH / 2;
+    const int cbOff = isNv21 ? 1 : 0;
+    const int crOff = isNv21 ? 0 : 1;
+
+    uint8_t* yPlane = static_cast<uint8_t*>(dst.ycbcr.y);
+    uint8_t* cbPlane = static_cast<uint8_t*>(dst.ycbcr.cb);
+    uint8_t* crPlane = static_cast<uint8_t*>(dst.ycbcr.cr);
+    const size_t yStride = dst.ycbcr.ystride;
+    const size_t cStride = dst.ycbcr.cstride;
+    const size_t cStep = dst.ycbcr.chroma_step;
+
+    const int32_t dstW = dst.width;
+    const int32_t dstH = dst.height;
+    const int32_t dstHalfW = (dstW + 1) / 2;
+    const int32_t dstHalfH = (dstH + 1) / 2;
+
+    const bool isIdentity = (dstW == srcW && dstH == srcH &&
+                             std::abs(cropX) < 0.5f && std::abs(cropY) < 0.5f &&
+                             std::abs(cropW - srcW) < 1.0f && std::abs(cropH - srcH) < 1.0f);
+
+    if (isIdentity) {
+        runParallel(dstH, [&](int32_t y0, int32_t y1) {
+            for (int32_t y = y0; y < y1; ++y) {
+                std::memcpy(yPlane + static_cast<size_t>(y) * yStride,
+                            srcY + static_cast<size_t>(y) * srcW,
+                            static_cast<size_t>(dstW));
+            }
+        });
+
+        const bool directNv12 = (!isNv21 && cStep == 2 && crPlane == cbPlane + 1);
+        const bool directNv21 = (isNv21 && cStep == 2 && cbPlane == crPlane + 1);
+        runParallel(dstHalfH, [&](int32_t cy0, int32_t cy1) {
+            for (int32_t cy = cy0; cy < cy1; ++cy) {
+                const uint8_t* sRow = srcUv + static_cast<size_t>(cy) * srcW;
+                if (directNv12) {
+                    std::memcpy(cbPlane + static_cast<size_t>(cy) * cStride, sRow,
+                                static_cast<size_t>(dstW));
+                } else if (directNv21) {
+                    std::memcpy(crPlane + static_cast<size_t>(cy) * cStride, sRow,
+                                static_cast<size_t>(dstW));
+                } else {
+                    uint8_t* cbRow = cbPlane + static_cast<size_t>(cy) * cStride;
+                    uint8_t* crRow = crPlane + static_cast<size_t>(cy) * cStride;
+                    for (int32_t cx = 0; cx < dstHalfW; ++cx) {
+                        cbRow[static_cast<size_t>(cx) * cStep] = sRow[cx * 2 + cbOff];
+                        crRow[static_cast<size_t>(cx) * cStep] = sRow[cx * 2 + crOff];
+                    }
+                }
+            }
+        });
+        return true;
+    }
+
+    auto buildPlaneTaps = [](float start, float len, int32_t srcDim, int32_t dstDim) {
+        std::vector<CellTap1D> taps(static_cast<size_t>(dstDim));
+        const float step = len / std::max(1, dstDim);
+        const int32_t maxIdx = std::max(0, srcDim - 1);
+        for (int32_t d = 0; d < dstDim; ++d) {
+            const float f = std::clamp(start + (d + 0.5f) * step - 0.5f, 0.0f, static_cast<float>(maxIdx));
+            const int32_t i0 = std::clamp(static_cast<int32_t>(std::floor(f)), 0, maxIdx);
+            const int32_t i1 = std::min(i0 + 1, maxIdx);
+            const int32_t w1 = (i0 == i1) ? 0 : static_cast<int32_t>((f - i0) * 256.0f + 0.5f);
+            taps[d] = {i0, i1, 256 - w1, w1};
+        }
+        return taps;
+    };
+
+    const auto xYTaps = buildPlaneTaps(cropX, cropW, srcW, dstW);
+    const auto yYTaps = buildPlaneTaps(cropY, cropH, srcH, dstH);
+    const auto xCTaps = buildPlaneTaps(cropX * 0.5f, cropW * 0.5f, srcHalfW, dstHalfW);
+    const auto yCTaps = buildPlaneTaps(cropY * 0.5f, cropH * 0.5f, srcHalfH, dstHalfH);
+
+    runParallel(dstH, [&](int32_t y0, int32_t y1) {
+        for (int32_t dy = y0; dy < y1; ++dy) {
+            const CellTap1D& yt = yYTaps[dy];
+            const uint8_t* r0 = srcY + static_cast<size_t>(yt.i0) * srcW;
+            const uint8_t* r1 = srcY + static_cast<size_t>(yt.i1) * srcW;
+            uint8_t* dRow = yPlane + static_cast<size_t>(dy) * yStride;
+            for (int32_t dx = 0; dx < dstW; ++dx) {
+                const CellTap1D& xt = xYTaps[dx];
+                const int top = r0[xt.i0] * xt.w0 + r0[xt.i1] * xt.w1;
+                const int bot = r1[xt.i0] * xt.w0 + r1[xt.i1] * xt.w1;
+                dRow[dx] = static_cast<uint8_t>((top * yt.w0 + bot * yt.w1 + 32768) >> 16);
+            }
+        }
+    });
+
+    runParallel(dstHalfH, [&](int32_t cy0, int32_t cy1) {
+        for (int32_t cy = cy0; cy < cy1; ++cy) {
+            const CellTap1D& yt = yCTaps[cy];
+            const uint8_t* r0 = srcUv + static_cast<size_t>(yt.i0) * srcW;
+            const uint8_t* r1 = srcUv + static_cast<size_t>(yt.i1) * srcW;
+            uint8_t* cbRow = cbPlane + static_cast<size_t>(cy) * cStride;
+            uint8_t* crRow = crPlane + static_cast<size_t>(cy) * cStride;
+            for (int32_t cx = 0; cx < dstHalfW; ++cx) {
+                const CellTap1D& xt = xCTaps[cx];
+                const int i0 = xt.i0 * 2;
+                const int i1 = xt.i1 * 2;
+                const int cbTop = r0[i0 + cbOff] * xt.w0 + r0[i1 + cbOff] * xt.w1;
+                const int cbBot = r1[i0 + cbOff] * xt.w0 + r1[i1 + cbOff] * xt.w1;
+                const int crTop = r0[i0 + crOff] * xt.w0 + r0[i1 + crOff] * xt.w1;
+                const int crBot = r1[i0 + crOff] * xt.w0 + r1[i1 + crOff] * xt.w1;
+                cbRow[static_cast<size_t>(cx) * cStep] =
+                    static_cast<uint8_t>((cbTop * yt.w0 + cbBot * yt.w1 + 32768) >> 16);
+                crRow[static_cast<size_t>(cx) * cStep] =
+                    static_cast<uint8_t>((crTop * yt.w0 + crBot * yt.w1 + 32768) >> 16);
+            }
+        }
+    });
+    return true;
+}
+
+bool SoftIsp::writeNv12ToRgba(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                              float cropX, float cropY, float cropW, float cropH,
+                              const LockedOutput& dst) {
+    if (!dst.vaddr || dst.width <= 0 || dst.height <= 0) return false;
+
+    const uint8_t* srcY = nv12;
+    const uint8_t* srcUv = nv12 + static_cast<size_t>(srcW) * srcH;
+    const int cbOff = isNv21 ? 1 : 0;
+    const int crOff = isNv21 ? 0 : 1;
+    const bool swapRB = (dst.format == HAL_PIXEL_FORMAT_BGRA_8888);
+    uint8_t* base = static_cast<uint8_t*>(dst.vaddr);
+    const int32_t stridePx = std::max(dst.stride, dst.width);
+    const int32_t dstW = dst.width;
+    const int32_t dstH = dst.height;
+
+    const bool isIdentity = (dstW == srcW && dstH == srcH &&
+                             std::abs(cropX) < 0.5f && std::abs(cropY) < 0.5f &&
+                             std::abs(cropW - srcW) < 1.0f && std::abs(cropH - srcH) < 1.0f);
+
+    if (isIdentity) {
+        runParallel(dstH, [&](int32_t y0, int32_t y1) {
+            for (int32_t y = y0; y < y1; ++y) {
+                const uint8_t* yRow = srcY + static_cast<size_t>(y) * srcW;
+                const uint8_t* uvRow = srcUv + static_cast<size_t>(y >> 1) * srcW;
+                uint32_t* out32 = reinterpret_cast<uint32_t*>(base + static_cast<size_t>(y) * stridePx * 4);
+                for (int32_t x = 0; x < dstW; ++x) {
+                    const int uvIdx = (x & ~1);
+                    const int yv = yRow[x];
+                    const int c = static_cast<int>(uvRow[uvIdx + cbOff]) - 128;
+                    const int d = static_cast<int>(uvRow[uvIdx + crOff]) - 128;
+                    const uint32_t r = clampU8(yv + ((359 * d) >> 8));
+                    const uint32_t g = clampU8(yv - ((88 * c + 183 * d) >> 8));
+                    const uint32_t b = clampU8(yv + ((454 * c) >> 8));
+                    out32[x] = swapRB ? (0xFF000000u | (r << 16) | (g << 8) | b)
+                                      : (0xFF000000u | (b << 16) | (g << 8) | r);
+                }
+            }
+        });
+        return true;
+    }
+
+    std::vector<int32_t> xMap(static_cast<size_t>(dstW));
+    const float stepX = cropW / std::max(1, dstW);
+    for (int32_t dx = 0; dx < dstW; ++dx) {
+        xMap[dx] = std::clamp(static_cast<int32_t>(cropX + (dx + 0.5f) * stepX), 0, srcW - 1);
+    }
+    const float stepY = cropH / std::max(1, dstH);
+
+    runParallel(dstH, [&](int32_t y0, int32_t y1) {
+        for (int32_t dy = y0; dy < y1; ++dy) {
+            const int32_t sy = std::clamp(static_cast<int32_t>(cropY + (dy + 0.5f) * stepY), 0, srcH - 1);
+            const uint8_t* yRow = srcY + static_cast<size_t>(sy) * srcW;
+            const uint8_t* uvRow = srcUv + static_cast<size_t>(sy >> 1) * srcW;
+            uint32_t* out32 = reinterpret_cast<uint32_t*>(base + static_cast<size_t>(dy) * stridePx * 4);
+            for (int32_t dx = 0; dx < dstW; ++dx) {
+                const int32_t sx = xMap[dx];
+                const int32_t uvIdx = (sx & ~1);
+                const int yv = yRow[sx];
+                const int c = static_cast<int>(uvRow[uvIdx + cbOff]) - 128;
+                const int d = static_cast<int>(uvRow[uvIdx + crOff]) - 128;
+                const uint32_t r = clampU8(yv + ((359 * d) >> 8));
+                const uint32_t g = clampU8(yv - ((88 * c + 183 * d) >> 8));
+                const uint32_t b = clampU8(yv + ((454 * c) >> 8));
+                out32[dx] = swapRB ? (0xFF000000u | (r << 16) | (g << 8) | b)
+                                   : (0xFF000000u | (b << 16) | (g << 8) | r);
+            }
+        }
+    });
+    return true;
+}
+
+bool SoftIsp::writeNv12ToJpeg(const uint8_t* nv12, int32_t srcW, int32_t srcH, bool isNv21,
+                              float cropX, float cropY, float cropW, float cropH,
+                              const IspRequestParams& params, const AeAwbResult& meta,
+                              const LockedOutput& dst, int32_t* outBlobSizeBytes) {
+    using ::aidl::android::hardware::camera::device::CameraBlob;
+    using ::aidl::android::hardware::camera::device::CameraBlobId;
+    const size_t blobArea = (dst.blobSize > 0) ? static_cast<size_t>(dst.blobSize)
+                                               : static_cast<size_t>(dst.bufferSize);
+    if (!dst.vaddr || blobArea <= sizeof(CameraBlob)) return false;
+
+    const int32_t w = dst.width;
+    const int32_t h = dst.height;
+    const uint8_t* srcY = nv12;
+    const uint8_t* srcUv = nv12 + static_cast<size_t>(srcW) * srcH;
+    const int32_t srcHalfW = srcW / 2;
+    const int32_t srcHalfH = srcH / 2;
+    const int cbOff = isNv21 ? 1 : 0;
+    const int crOff = isNv21 ? 0 : 1;
+
+    // Build interleaved YCbCr buffer directly (no RGB round-trip!) for ultra-fast libjpeg encoding.
+    std::vector<uint8_t> ycbcr(static_cast<size_t>(w) * h * 3);
+    const bool isIdentity = (w == srcW && h == srcH &&
+                             std::abs(cropX) < 0.5f && std::abs(cropY) < 0.5f &&
+                             std::abs(cropW - srcW) < 1.0f && std::abs(cropH - srcH) < 1.0f);
+
+    if (isIdentity) {
+        runParallel(h, [&](int32_t y0, int32_t y1) {
+            for (int32_t y = y0; y < y1; ++y) {
+                const uint8_t* yRow = srcY + static_cast<size_t>(y) * srcW;
+                const uint8_t* uvRow = srcUv + static_cast<size_t>(y >> 1) * srcW;
+                uint8_t* dRow = ycbcr.data() + static_cast<size_t>(y) * w * 3;
+                for (int32_t x = 0; x < w; ++x) {
+                    const int uvIdx = (x & ~1);
+                    dRow[x * 3 + 0] = yRow[x];
+                    dRow[x * 3 + 1] = uvRow[uvIdx + cbOff];
+                    dRow[x * 3 + 2] = uvRow[uvIdx + crOff];
+                }
+            }
+        });
+    } else {
+        auto buildTaps = [](float start, float len, int32_t sDim, int32_t dDim) {
+            std::vector<CellTap1D> taps(static_cast<size_t>(dDim));
+            const float step = len / std::max(1, dDim);
+            const int32_t maxIdx = std::max(0, sDim - 1);
+            for (int32_t d = 0; d < dDim; ++d) {
+                const float f = std::clamp(start + (d + 0.5f) * step - 0.5f, 0.0f, static_cast<float>(maxIdx));
+                const int32_t i0 = std::clamp(static_cast<int32_t>(std::floor(f)), 0, maxIdx);
+                const int32_t i1 = std::min(i0 + 1, maxIdx);
+                const int32_t w1 = (i0 == i1) ? 0 : static_cast<int32_t>((f - i0) * 256.0f + 0.5f);
+                taps[d] = {i0, i1, 256 - w1, w1};
+            }
+            return taps;
+        };
+        const auto xYTaps = buildTaps(cropX, cropW, srcW, w);
+        const auto yYTaps = buildTaps(cropY, cropH, srcH, h);
+        const auto xCTaps = buildTaps(cropX * 0.5f, cropW * 0.5f, srcHalfW, w);
+        const auto yCTaps = buildTaps(cropY * 0.5f, cropH * 0.5f, srcHalfH, h);
+
+        runParallel(h, [&](int32_t y0, int32_t y1) {
+            for (int32_t dy = y0; dy < y1; ++dy) {
+                const CellTap1D& yyt = yYTaps[dy];
+                const CellTap1D& yct = yCTaps[dy];
+                const uint8_t* yr0 = srcY + static_cast<size_t>(yyt.i0) * srcW;
+                const uint8_t* yr1 = srcY + static_cast<size_t>(yyt.i1) * srcW;
+                const uint8_t* cr0 = srcUv + static_cast<size_t>(yct.i0) * srcW;
+                const uint8_t* cr1 = srcUv + static_cast<size_t>(yct.i1) * srcW;
+                uint8_t* dRow = ycbcr.data() + static_cast<size_t>(dy) * w * 3;
+                for (int32_t dx = 0; dx < w; ++dx) {
+                    const CellTap1D& xyt = xYTaps[dx];
+                    const CellTap1D& xct = xCTaps[dx];
+                    const int yTop = yr0[xyt.i0] * xyt.w0 + yr0[xyt.i1] * xyt.w1;
+                    const int yBot = yr1[xyt.i0] * xyt.w0 + yr1[xyt.i1] * xyt.w1;
+                    const int ci0 = xct.i0 * 2;
+                    const int ci1 = xct.i1 * 2;
+                    const int cbTop = cr0[ci0 + cbOff] * xct.w0 + cr0[ci1 + cbOff] * xct.w1;
+                    const int cbBot = cr1[ci0 + cbOff] * xct.w0 + cr1[ci1 + cbOff] * xct.w1;
+                    const int crTop = cr0[ci0 + crOff] * xct.w0 + cr0[ci1 + crOff] * xct.w1;
+                    const int crBot = cr1[ci0 + crOff] * xct.w0 + cr1[ci1 + crOff] * xct.w1;
+                    dRow[dx * 3 + 0] = static_cast<uint8_t>((yTop * yyt.w0 + yBot * yyt.w1 + 32768) >> 16);
+                    dRow[dx * 3 + 1] = static_cast<uint8_t>((cbTop * yct.w0 + cbBot * yct.w1 + 32768) >> 16);
+                    dRow[dx * 3 + 2] = static_cast<uint8_t>((crTop * yct.w0 + crBot * yct.w1 + 32768) >> 16);
+                }
+            }
+        });
+    }
+
+    const size_t maxPayload = blobArea - sizeof(CameraBlob);
+    const auto exif = buildExifApp1(params.jpegOrientation, meta.appliedExposureNs,
+                                    meta.appliedSensitivity, params.focalLengthMm);
+
+    auto encodeAtQuality = [&](int q, uint8_t** memOut, unsigned long* sizeOut) {
+        *memOut = nullptr;
+        *sizeOut = 0;
+        struct jpeg_compress_struct cinfo{};
+        struct jpeg_error_mgr jerr{};
+        cinfo.err = jpeg_std_error(&jerr);
+        jpeg_create_compress(&cinfo);
+        jpeg_mem_dest(&cinfo, memOut, sizeOut);
+        cinfo.image_width = static_cast<JDIMENSION>(w);
+        cinfo.image_height = static_cast<JDIMENSION>(h);
+        cinfo.input_components = 3;
+        cinfo.in_color_space = JCS_YCbCr;
+        jpeg_set_defaults(&cinfo);
+        jpeg_set_quality(&cinfo, std::clamp(q, 10, 100), TRUE);
+        jpeg_start_compress(&cinfo, TRUE);
+        jpeg_write_marker(&cinfo, JPEG_APP0 + 1, exif.data(), static_cast<unsigned int>(exif.size()));
+        while (cinfo.next_scanline < cinfo.image_height) {
+            JSAMPROW row = ycbcr.data() + static_cast<size_t>(cinfo.next_scanline) * w * 3;
+            jpeg_write_scanlines(&cinfo, &row, 1);
+        }
+        jpeg_finish_compress(&cinfo);
+        jpeg_destroy_compress(&cinfo);
+    };
+
+    uint8_t* outMem = nullptr;
+    unsigned long outSize = 0;
+    int q = std::clamp<int>(params.jpegQuality, 10, 100);
+    encodeAtQuality(q, &outMem, &outSize);
+    for (int retryQ : {85, 76, 68}) {
+        if (outMem && outSize > maxPayload && retryQ < q) {
+            free(outMem);
+            encodeAtQuality(retryQ, &outMem, &outSize);
+            q = retryQ;
+        }
+    }
+    if (!outMem || outSize == 0 || outSize > maxPayload) {
+        ALOGE("Encoded NV12 JPEG (%lu bytes) exceeds BLOB payload (%zu bytes)", outSize, maxPayload);
+        free(outMem);
+        return false;
+    }
+
+    std::memcpy(dst.vaddr, outMem, outSize);
+    free(outMem);
+
+    CameraBlob blobHdr{};
+    blobHdr.blobId = CameraBlobId::JPEG;
+    blobHdr.blobSizeBytes = static_cast<int32_t>(outSize);
+    std::memcpy(static_cast<uint8_t*>(dst.vaddr) + maxPayload, &blobHdr, sizeof(CameraBlob));
+
+    if (outBlobSizeBytes) *outBlobSizeBytes = static_cast<int32_t>(outSize);
+    return true;
 }
 
 const uint16_t* SoftIsp::stageRaw(const uint16_t* raw, int32_t rawW, int32_t rawH,

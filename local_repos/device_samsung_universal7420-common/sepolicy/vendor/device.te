@@ -14,7 +14,10 @@ type tombstones_block_device, dev_type;
 type emmcblk_device, file_type;
 
 type fingerprint_device, dev_type;
+# /dev/s5p-smem: world-shared buffer node for the fingerprint TA library
+type fingerprint_secbuf_device, dev_type;
 type gps_device, dev_type;
+# lirc_device is declared in device/lineage/sepolicy/common/vendor/device.te
 type mif_device, dev_type;
 type rfkill_device, dev_type;
 type secmem_device, dev_type;

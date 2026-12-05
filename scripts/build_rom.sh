@@ -24,6 +24,13 @@ fi
 
 PREBUILT_DIR="$ROM_DIR/device/samsung/universal7420-common/prebuilt"
 python3 "$BUNDLE_DIR/scripts/patch_kernel_image.py" "$PREBUILT_DIR/Image" --verify --text-offset 0x205000
+for req_ko in exynos7-fimc-is.ko exynos7-flite.ko s5c73c2.ko s5k4e6.ko ak7375.ko idg2030.ko sec_nfc.ko s5p-mfc.ko bcm4773.ko; do
+    if [[ ! -f "$PREBUILT_DIR/modules/$req_ko" ]]; then
+        echo "error: missing Linux 6.6 kernel module $PREBUILT_DIR/modules/$req_ko (run build_kernel_linux.sh first)" >&2
+        exit 1
+    fi
+done
+echo "OK: Linux 6.6 FIMC-IS / NFC / MFC / SensorHub modules present in $PREBUILT_DIR/modules"
 python3 - "$PREBUILT_DIR/dt.img" <<'PYEOF'
 import struct, sys
 p = sys.argv[1]

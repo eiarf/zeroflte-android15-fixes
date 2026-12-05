@@ -32,6 +32,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
 	$(COMMON_PATH)/configs/public.libraries.txt:$(TARGET_COPY_OUT_VENDOR)/etc/public.libraries.txt
 
+# Display: density per resolution (1440x2560 @ 560dpi, 1080x1920 @ 420dpi)
+PRODUCT_COPY_FILES += \
+	$(COMMON_PATH)/configs/displayconfig/default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/default.xml
+
 # AdvancedDisplay (MDNIE)
 ifeq ($(NK_HAS_MDNIE),true)
 PRODUCT_PACKAGES += \
@@ -87,8 +91,8 @@ PRODUCT_PACKAGES += \
 # Mesa panfrost, minigbm and the KMS HWC for the 6.6 kernel
 $(call inherit-product, vendor/nk/gfx/nk_gfx.mk)
 
-# Camera: AIDL V3 V4L2 + SoftISP provider over the mainline 6.6 pipeline
-# (s5c73c2/2p2 rear + s5k4e6 front, ak7375 AF, idg2030 OIS, s2mpb02 flash).
+# Camera: AIDL V3 V4L2 + Hardware FIMC-IS ISP (6.6 backport) with automatic SoftISP fallback
+# (s5c73c2/2p2 rear + s5k4e6 front, ak7375 AF, exynos7-fimc-is, s2mpb02 flash).
 ifeq ($(NK_HAS_CAMERA),true)
 PRODUCT_PACKAGES += \
 	android.hardware.camera.provider-V3-service.universal7420
@@ -126,10 +130,7 @@ PRODUCT_COPY_FILES += \
 
 # Fingerprint
 PRODUCT_PACKAGES += \
-	android.hardware.biometrics.fingerprint-service.samsung
-
-# Fingerprint shim
-PRODUCT_PACKAGES += \
+	android.hardware.biometrics.fingerprint-service.samsung \
 	libbauthtzcommon_shim
 
 # FlipFlap
@@ -151,7 +152,8 @@ PRODUCT_PACKAGES += \
 	init.gps.rc
 
 PRODUCT_COPY_FILES += \
-    $(COMMON_PATH)/configs/gps/gps.conf:$(TARGET_COPY_OUT_SYSTEM)/etc/gps.conf \
+	$(COMMON_PATH)/configs/gps/gps.conf:$(TARGET_COPY_OUT_VENDOR)/etc/gps.conf \
+	$(COMMON_PATH)/configs/gps/gps.conf:$(TARGET_COPY_OUT_SYSTEM)/etc/gps.conf \
 	frameworks/native/data/etc/android.hardware.location.gps.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.location.gps.xml
 endif
 
@@ -231,24 +233,20 @@ PRODUCT_PACKAGES += \
 	android.hardware.neuralnetworks@1.1 \
 	libtextclassifier_hash
 
-# NFC
+# NFC: Lineage's AIDL S.LSI HAL (hardware/samsung_slsi/nfc) on 6.6 /dev/sec-nfc.
+# The NFC stack itself comes from the Android 17 NFC APEX.
 ifeq ($(NK_HAS_NFC),true)
 PRODUCT_PACKAGES += \
-	libnfc-nci \
-	libnfc_nci_jni \
-	NfcNci \
-	Tag \
+	android.hardware.nfc-service.sec \
 	com.android.nfc_extras \
-	android.hardware.nfc-service.exynos7420
+	init.nfc.rc \
+	Tag
 
 PRODUCT_COPY_FILES += \
 	frameworks/native/data/etc/android.hardware.nfc.hce.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.hce.xml \
 	frameworks/native/data/etc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.xml \
 	frameworks/native/data/etc/android.hardware.nfc.hcef.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.hcef.xml \
-	frameworks/native/data/etc/android.hardware.nfc.uicc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.uicc.xml \
-	frameworks/native/data/etc/android.hardware.nfc.ese.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.ese.xml \
-	frameworks/native/data/etc/com.android.nfc_extras.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/com.android.nfc_extras.xml \
-	frameworks/native/data/etc/com.nxp.mifare.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/com.nxp.mifare.xml
+	frameworks/native/data/etc/com.android.nfc_extras.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/com.android.nfc_extras.xml
 endif
 
 # Partitions

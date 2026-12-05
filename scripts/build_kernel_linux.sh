@@ -96,7 +96,7 @@ mkdir -p "$KERNEL_SRC/drivers/kernelsu"
 cp -a "$KSU_SRC_BUNDLE/." "$KERNEL_SRC/drivers/kernelsu/"
 rm -rf "$KERNEL_SRC/drivers/kernelsu/.git"
 
-# 4. Apply kernel patches sequentially (0001..0024)
+# 4. Apply kernel patches sequentially (0001..0029)
 for KPATCH in "$BUNDLE_DIR/patches/kernel/"*.patch; do
     [ -f "$KPATCH" ] || continue
     PNAME="$(basename "$KPATCH")"
@@ -132,7 +132,7 @@ KCONFIG_CONFIG="$KERNEL_OUT/.config" \
     "$KERNEL_SRC/arch/arm64/configs/zeroflte_gki.fragment" >/dev/null
 make "${COMMON_MAKE_ARGS[@]}" olddefconfig >/dev/null
 
-for sym in CONFIG_KSU=y CONFIG_KSU_MANUAL_SU=y CONFIG_HEADERS_INSTALL=y CONFIG_CRYPTO_LZ4=y CONFIG_EROFS_FS=y CONFIG_EROFS_FS_ZIP=y CONFIG_MEDIA_PLATFORM_SUPPORT=y CONFIG_VIDEO_EXYNOS7_FLITE=m; do
+for sym in CONFIG_KSU=y CONFIG_KSU_MANUAL_SU=y CONFIG_HEADERS_INSTALL=y CONFIG_CRYPTO_LZ4=y CONFIG_EROFS_FS=y CONFIG_EROFS_FS_ZIP=y CONFIG_CPU_IDLE_GOV_TEO=y CONFIG_MEDIA_PLATFORM_SUPPORT=y CONFIG_VIDEO_EXYNOS7_FLITE=m CONFIG_VIDEO_EXYNOS7_FIMC_IS=m; do
     if ! grep -qx "$sym" "$KERNEL_OUT/.config"; then
         echo "error: expected kernel config symbol missing: $sym" >&2
         exit 1
@@ -187,6 +187,11 @@ cp -f "$OUT_DTIMG" "$PREBUILT_DIR/dt.img"
 rm -f "$PREBUILT_DIR/modules/"*.ko
 mkdir -p "$PREBUILT_DIR/modules"
 find "$MOD_STAGE/lib/modules" -name '*.ko' -exec cp -f {} "$PREBUILT_DIR/modules/" \;
+
+if [[ ! -f "$PREBUILT_DIR/modules/exynos7-fimc-is.ko" ]]; then
+    echo "error: exynos7-fimc-is.ko missing after Linux 6.6 kernel build!" >&2
+    exit 1
+fi
 
 KO_COUNT="$(ls -1 "$PREBUILT_DIR/modules/"*.ko | wc -l)"
 echo "=== Kernel build COMPLETE ==="

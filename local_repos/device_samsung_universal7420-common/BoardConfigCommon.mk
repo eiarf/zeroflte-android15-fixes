@@ -89,9 +89,9 @@ TARGET_USERIMAGES_USE_F2FS := true
 PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
 
 # Kernel
-# The 6.6 kernel is built outside the ROM (SM_G92X ./build_kernel_linux.sh);
-# prebuilt/ holds its Image and the DTBH v2 dt.img S-Boot reads from
-# the boot image's dt slot.
+# Linux 6.6 LTS kernel built from source (eiarf/SM_G92X + SukiSU-Nova + patches/kernel/0001..0029
+# including 6.18 perf/schedutil/TEO backport and Hardware FIMC-IS ISP); prebuilt/ holds Image,
+# dt.img, and modules/*.ko built by scripts/build_kernel_linux.sh.
 TARGET_KERNEL_ARCH := arm64
 TARGET_KERNEL_HEADER_ARCH := arm64
 BOARD_KERNEL_BASE := 0x10000000
@@ -100,8 +100,8 @@ BOARD_KERNEL_PAGESIZE := 2048
 BOARD_MKBOOTIMG_ARGS := --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100
 TARGET_PREBUILT_KERNEL := $(COMMON_PATH)/prebuilt/Image
 # The Image's modules, from the same build. The build installs them in
-# /vendor/lib/modules and runs depmod there; vendor/nk's init scripts
-# modprobe zram, audio and Bluetooth from it. Wi-Fi is built in.
+# /vendor/lib/modules and runs depmod there; init scripts modprobe audio,
+# Bluetooth, camera/FIMC-IS, sensorhub, NFC, and MFC from it. Wi-Fi is built in.
 BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(COMMON_PATH)/prebuilt/modules/*.ko)
 TARGET_LINUX_KERNEL_VERSION := 6.6
 # Kernel source for Lineage's headers_install only (device_kernel_headers);

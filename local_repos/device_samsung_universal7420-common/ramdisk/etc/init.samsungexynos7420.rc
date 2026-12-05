@@ -232,8 +232,8 @@ on post-fs-data
 on boot
     #setprop ro.radio.noril yes
 
-    # Load V4L2 camera, companion SPI, VCM AF, and OIS kernel modules
-    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules spi-exynos-gpio s5c73c2 s5k4e6 ak7375 idg2030 imx-mipi-csis exynos7-flite s5p-mfc
+    # Load V4L2 camera, companion SPI, VCM AF, OIS gyro, Hardware FIMC-IS ISP, and MFC v9 kernel modules
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules spi-exynos-gpio s5c73c2 s5k4e6 ak7375 idg2030 imx-mipi-csis exynos7-flite exynos7-fimc-is s5p-mfc
     chown cameraserver system /sys/class/camera/ois/ois_power
     chmod 0664 /sys/class/camera/ois/ois_power
 
@@ -596,27 +596,21 @@ on property:sys.boot_completed=1
     # Disarm kernel autorecovery watchdog after successful boot
     write /sys/module/dsh_esslog/parameters/autorecovery 0
 
-    # Ensure audio subsystem clock and power domain stay on to prevent PL330 DMA race aborts
-    write /sys/bus/platform/devices/11400000.audio-subsystem/power/control on
-
-    # Thermal and Frequency Management:
-    # Allow GPU to scale down to 266MHz when idle to save power and prevent overheating
+    # Allow GPU to scale down to 266MHz when idle; PowerHAL/devfreq boost on demand
     write /sys/class/devfreq/14ac0000.gpu/min_freq 266000000
 
-    # CPU governors and frequency limits
+    # CPU governors (6.6 backported thermal zones + PowerHAL ADPF manage upper clocks cleanly)
     write /sys/devices/system/cpu/cpufreq/policy0/scaling_governor schedutil
     write /sys/devices/system/cpu/cpufreq/policy1/scaling_governor schedutil
-    # Little cores (Cortex-A53): scale from 400MHz to 1.5GHz
     write /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 400000
     write /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 1500000
-    # Big cores (Cortex-A57): scale from 800MHz to 1.5GHz (capped at 1.5GHz to prevent 90°C thermal runaway)
     write /sys/devices/system/cpu/cpufreq/policy1/scaling_min_freq 800000
-    write /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq 1600000
+    write /sys/devices/system/cpu/cpufreq/policy1/scaling_max_freq 2100000
 
     # Memory optimization
-    write /proc/sys/vm/swappiness 100
+    write /proc/sys/vm/swappiness 80
     write /proc/sys/vm/page-cluster 0
-    write /proc/sys/vm/vfs_cache_pressure 100
+    write /proc/sys/vm/vfs_cache_pressure 80
 
     # Reinit lmkd to reconfigure lmkd properties
-    setprop lmkd.reinit 1  
+    setprop lmkd.reinit 1

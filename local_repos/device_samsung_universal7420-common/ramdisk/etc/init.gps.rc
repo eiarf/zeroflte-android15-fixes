@@ -1,16 +1,15 @@
+# gpsd and the GNSS HAL keep their pipes and state in /data/system/gps,
+# next to lhd (init.sensorhub.rc creates it too; mkdir is idempotent).
+# Clear the stale run flags gpsd leaves behind before it starts.
 on fs
-# GPS
     chown root system /sys/class/sec/gps/GPS_PWR_EN/value
     chmod 0664 /sys/class/sec/gps/GPS_PWR_EN/value
-
     setprop ro.gps.chip.vendor BCM4773_EXERCISE
 
-# gpsd keeps its state in /data/system/gps. /data is mounted after fs,
-# so create the directory and clear the stale flags once it is there.
 on post-fs-data
-    mkdir /data/system/gps 0771 gps system
+    mkdir /data/system/gps 0770 gps system
     chown gps system /data/system/gps
-    chmod 0771 /data/system/gps
+    chmod 0770 /data/system/gps
     rm /data/system/gps/gps_started
     rm /data/system/gps/glonass_started
     rm /data/system/gps/beidou_started
@@ -18,26 +17,28 @@ on post-fs-data
     rm /data/system/gps/sv_cno.info
 
 # SensorHub Debugging File Node
-chown gps system /sys/devices/platform/bbd.0/BBD
-chown gps system /sys/devices/platform/bbd.0/DEV
-chown gps system /sys/devices/platform/bbd.0/ESW
-chown gps system /sys/devices/platform/bbd.0/baud
-chown gps system /sys/devices/platform/bbd.0/debug
-chown gps system /sys/devices/platform/bbd.0/buf
-chown gps system /sys/devices/platform/bbd.0/pl
-chown gps system /sys/devices/platform/bbd.0/passthru
-chown gps system /sys/devices/platform/bbd.0/ssi_xfer
-chown gps system /sys/devices/platform/bbd.0/ssi_count
-chown gps system /sys/devices/platform/bbd.0/ssi_trace
-chown gps system /sys/devices/platform/bbd.0/shmd
+    chown gps system /sys/devices/platform/bbd.0/BBD
+    chown gps system /sys/devices/platform/bbd.0/DEV
+    chown gps system /sys/devices/platform/bbd.0/ESW
+    chown gps system /sys/devices/platform/bbd.0/baud
+    chown gps system /sys/devices/platform/bbd.0/debug
+    chown gps system /sys/devices/platform/bbd.0/buf
+    chown gps system /sys/devices/platform/bbd.0/pl
+    chown gps system /sys/devices/platform/bbd.0/passthru
+    chown gps system /sys/devices/platform/bbd.0/ssi_xfer
+    chown gps system /sys/devices/platform/bbd.0/ssi_count
+    chown gps system /sys/devices/platform/bbd.0/ssi_trace
+    chown gps system /sys/devices/platform/bbd.0/shmd
 
-# lhd is defined in init.sensorhub.rc.
-
-# GPS
+# lhd (init.sensorhub.rc) owns the BCM4773, its power (bbd.0/nstandby)
+# and the transport; gpsd talks to lhd through its pipe in /data/system/gps.
+# Preload sensor_shim.so so SensorManager::getInstanceForPackage resolves to
+# our non-stalling stub instead of libsensor-mod's /dev/vndbinder lookup.
 service gpsd /vendor/bin/hw/gpsd -c /vendor/etc/gnss/gps.xml
     class main
     user gps
     group system wakelock inet net_raw
+    setenv LD_PRELOAD /vendor/lib64/sensor_shim.so
 
 service gnss_service /vendor/bin/hw/android.hardware.gnss-service.universal7420
     class hal
