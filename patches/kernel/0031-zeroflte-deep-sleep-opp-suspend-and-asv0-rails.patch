@@ -1,0 +1,340 @@
+From: eiarf <eiarf@users.noreply.github.com>
+Subject: [PATCH 31/31] zeroflte: fix deep-sleep wake brownout via opp-suspend, cpufreq/devfreq suspend, and ASV0+EMA rails
+
+On Exynos7420 deep-sleep exit, BootROM/EL3 always restarts APOLLO_PLL and
+ATLAS_PLL at 1200 MHz (and BUS0/DISP at 400 MHz) while S2MPS15 bucks power
+back up at the voltage programmed before suspend and samsung_clk_resume()
+restores pre-suspend CPU dividers before cpufreq_resume()/devfreq_resume()
+ever execute.
+
+Live crash forensics (last_kmsg on zeroflte, 6.6.144-4k #4) proved a
+single-bit read-only .text instruction flip in check_preempt_wakeup+0x160
+(0xf85f8e5e -> 0xfa5f8e5e, bit 25) 1.7 ms before PM: suspend exit on CPU 6
+(Apollo A53) because:
+  1. cpu_apollo_opp_table and cpu_atlas_opp_table lacked opp-suspend; on
+     opp-1200000000, so Apollo entered sleep at 400 MHz (768.75 mV) and
+     woke at 1200 MHz with 400 MHz dividers (-181..-256 mV brownout).
+  2. cpufreq_generic_suspend() passed policy->suspend_freq through
+     __resolve_freq(), which silently clamped it to [policy->min, policy->max]
+     whenever thermal throttling or userspace LOW_POWER capped scaling_max_freq
+     below 1200 MHz.
+  3. bus_int (BUCK4) and bus_disp (BUCK5) had golden-chip ASV9 voltages
+     (650/712.5 mV) and no opp-suspend;, while devfreq_suspend_device()
+     allowed devfreq_set_target() to overwrite devfreq->resume_freq with
+     suspend_freq (leaving powersave devices like bus_disp stuck at the
+     suspend OPP after wake).
+  4. S-Boot configures SRAM EMA for Atlas >= 900 mV, Apollo >= 800 mV, and
+     G3D >= 825 mV, while BUCK2/BUCK3 lacked conservative 6 mV/us ramp delay.
+
+Fix all four root causes directly:
+  - Bypass runtime policy->min/max clamping inside cpufreq_generic_suspend()
+    under policy->rwsem so the hardware-mandated suspend OPP is always set.
+  - Preserve devfreq->resume_freq across devfreq_suspend_device().
+  - Mark opp-1200000000 with opp-suspend; on both Atlas and Apollo, and raise
+    low OPP floors to match S-Boot SRAM EMA (>=900 mV Atlas, >=800 mV Apollo).
+  - Update bus_int, bus_disp, dmc, and gpu OPP tables to Samsung tw70-stock
+    ASV0 v15 voltages, add opp-suspend; on parent bus_int (400 MHz, which
+    scales passive children in voltage-safe POSTCHANGE/PRECHANGE order) and
+    bus_disp (266.7 MHz @ 906.25 mV S-Boot safe rail), and add 6 mV/us
+    regulator-ramp-delay on vdd_atlas and vdd_apollo.
+
+Signed-off-by: eiarf <eiarf@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/exynos/exynos7.dtsi                       | 12 +++++++---
+ .../boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi      |  2 ++
+ arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts            | 52 ++++++++++++++++++++++----------------------
+ drivers/cpufreq/cpufreq.c                                     | 22 +++++++++++++++++++
+ drivers/devfreq/devfreq.c                                     |  4 ++++
+ 5 files changed, 63 insertions(+), 29 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7.dtsi b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos7.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+@@ -250,21 +250,21 @@
+ 
+ 		opp-800000000 {
+ 			opp-hz = /bits/ 64 <800000000>;
+-			opp-microvolt = <825000>;
++			opp-microvolt = <900000>;
+ 			opp-microwatt = <261750>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-900000000 {
+ 			opp-hz = /bits/ 64 <900000000>;
+-			opp-microvolt = <850000>;
++			opp-microvolt = <900000>;
+ 			opp-microwatt = <304500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-1000000000 {
+ 			opp-hz = /bits/ 64 <1000000000>;
+-			opp-microvolt = <875000>;
++			opp-microvolt = <900000>;
+ 			opp-microwatt = <359500>;
+ 			clock-latency-ns = <500000>;
+ 		};
+@@ -280,7 +280,8 @@
+ 			opp-hz = /bits/ 64 <1200000000>;
+ 			opp-microvolt = <925000>;
+ 			opp-microwatt = <493250>;
+ 			clock-latency-ns = <500000>;
++			opp-suspend;
+ 		};
+ 
+ 		opp-1300000000 {
+@@ -332,14 +333,14 @@
+ 
+ 		opp-400000000 {
+ 			opp-hz = /bits/ 64 <400000000>;
+-			opp-microvolt = <768750>;
++			opp-microvolt = <800000>;
+ 			opp-microwatt = <25000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+ 
+ 		opp-500000000 {
+ 			opp-hz = /bits/ 64 <500000000>;
+-			opp-microvolt = <793750>;
++			opp-microvolt = <806250>;
+ 			opp-microwatt = <35000>;
+ 			clock-latency-ns = <500000>;
+ 		};
+@@ -391,7 +392,8 @@
+ 			opp-hz = /bits/ 64 <1200000000>;
+ 			opp-microvolt = <1025000>;
+ 			opp-microwatt = <140250>;
+ 			clock-latency-ns = <500000>;
++			opp-suspend;
+ 		};
+ 
+ 		opp-1296000000 {
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+@@ -39,6 +39,7 @@
+ 					regulator-name = "vdd_atlas";
+ 					regulator-min-microvolt = <500000>;
+ 					regulator-max-microvolt = <1300000>;
++					regulator-ramp-delay = <6000>;
+ 					regulator-always-on;
+ 					regulator-boot-on;
+ 				};
+@@ -47,6 +48,7 @@
+ 					regulator-name = "vdd_apollo";
+ 					regulator-min-microvolt = <500000>;
+ 					regulator-max-microvolt = <1200000>;
++					regulator-ramp-delay = <6000>;
+ 					regulator-always-on;
+ 					regulator-boot-on;
+ 				};
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+@@ -350,19 +350,20 @@
+ 
+ 		opp-100000000 {
+ 			opp-hz = /bits/ 64 <100000000>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <737500 737500 1000000>;
+ 		};
+ 		opp-160000000 {
+ 			opp-hz = /bits/ 64 <160000000>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <737500 737500 1000000>;
+ 		};
+ 		opp-200000000 {
+ 			opp-hz = /bits/ 64 <200000000>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <737500 737500 1000000>;
+ 		};
+ 		opp-266666667 {
+ 			opp-hz = /bits/ 64 <266666667>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <906250 906250 1000000>;
++			opp-suspend;
+ 		};
+ 	};
+ 
+@@ -401,15 +402,16 @@
+ 
+ 		opp-100000000 {
+ 			opp-hz = /bits/ 64 <100000000>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <750000 750000 1000000>;
+ 		};
+ 		opp-200000000 {
+ 			opp-hz = /bits/ 64 <200000000>;
+-			opp-microvolt = <650000 650000 1000000>;
++			opp-microvolt = <750000 750000 1000000>;
+ 		};
+ 		opp-400000000 {
+ 			opp-hz = /bits/ 64 <400000000>;
+-			opp-microvolt = <712500 712500 1000000>;
++			opp-microvolt = <825000 825000 1000000>;
++			opp-suspend;
+ 		};
+ 	};
+ 
+@@ -505,51 +507,51 @@
+ 		compatible = "operating-points-v2";
+ 		opp-133000000 {
+ 			opp-hz = /bits/ 64 <133000000>;
+-			opp-microvolt = <587500>;
++			opp-microvolt = <700000>;
+ 		};
+ 		opp-167000000 {
+ 			opp-hz = /bits/ 64 <167000000>;
+-			opp-microvolt = <587500>;
++			opp-microvolt = <700000>;
+ 		};
+ 		opp-259000000 {
+ 			opp-hz = /bits/ 64 <259000000>;
+-			opp-microvolt = <587500>;
++			opp-microvolt = <700000>;
+ 		};
+ 		opp-348000000 {
+ 			opp-hz = /bits/ 64 <348000000>;
+-			opp-microvolt = <587500>;
++			opp-microvolt = <700000>;
+ 		};
+ 		opp-418000000 {
+ 			opp-hz = /bits/ 64 <418000000>;
+-			opp-microvolt = <587500>;
++			opp-microvolt = <700000>;
+ 		};
+ 		opp-543000000 {
+ 			opp-hz = /bits/ 64 <543000000>;
+-			opp-microvolt = <656250>;
++			opp-microvolt = <768750>;
+ 		};
+ 		opp-635000000 {
+ 			opp-hz = /bits/ 64 <635000000>;
+-			opp-microvolt = <668750>;
++			opp-microvolt = <781250>;
+ 		};
+ 		opp-836000000 {
+ 			opp-hz = /bits/ 64 <836000000>;
+-			opp-microvolt = <712500>;
++			opp-microvolt = <812500>;
+ 		};
+ 		opp-1026000000 {
+ 			opp-hz = /bits/ 64 <1026000000>;
+-			opp-microvolt = <731250>;
++			opp-microvolt = <831250>;
+ 		};
+ 		opp-1264000000 {
+ 			opp-hz = /bits/ 64 <1264000000>;
+-			opp-microvolt = <756250>;
++			opp-microvolt = <868750>;
+ 		};
+ 		opp-1464000000 {
+ 			opp-hz = /bits/ 64 <1464000000>;
+-			opp-microvolt = <787500>;
++			opp-microvolt = <900000>;
+ 		};
+ 		opp-1552000000 {
+ 			opp-hz = /bits/ 64 <1552000000>;
+-			opp-microvolt = <825000>;
++			opp-microvolt = <937500>;
+ 			/* stock suspended on LV0 */
+ 			opp-suspend;
+ 		};
+@@ -1380,32 +1382,32 @@
+ 
+ 		opp-266000000 {
+ 			opp-hz = /bits/ 64 <266000000>;
+-			opp-microvolt = <800000>;
++			opp-microvolt = <825000>;
+ 		};
+ 
+ 		opp-350000000 {
+ 			opp-hz = /bits/ 64 <350000000>;
+-			opp-microvolt = <800000>;
++			opp-microvolt = <825000>;
+ 		};
+ 
+ 		opp-420000000 {
+ 			opp-hz = /bits/ 64 <420000000>;
+-			opp-microvolt = <806250>;
++			opp-microvolt = <831250>;
+ 		};
+ 
+ 		opp-544000000 {
+ 			opp-hz = /bits/ 64 <544000000>;
+-			opp-microvolt = <812500>;
++			opp-microvolt = <850000>;
+ 		};
+ 
+ 		opp-600000000 {
+ 			opp-hz = /bits/ 64 <600000000>;
+-			opp-microvolt = <850000>;
++			opp-microvolt = <875000>;
+ 		};
+ 
+ 		opp-700000000 {
+ 			opp-hz = /bits/ 64 <700000000>;
+-			opp-microvolt = <893750>;
++			opp-microvolt = <900000>;
+ 		};
+ 	};
+ };
+diff --git a/drivers/cpufreq/cpufreq.c b/drivers/cpufreq/cpufreq.c
+--- a/drivers/cpufreq/cpufreq.c
++++ b/drivers/cpufreq/cpufreq.c
+@@ -1936,6 +1936,7 @@
+  */
+ int cpufreq_generic_suspend(struct cpufreq_policy *policy)
+ {
++	unsigned int saved_min, saved_max;
+ 	int ret;
+ 
+ 	if (!policy->suspend_freq) {
+@@ -1946,8 +1947,28 @@
+ 	pr_debug("%s: Setting suspend-freq: %u\n", __func__,
+ 			policy->suspend_freq);
+ 
++	/*
++	 * Thermal cooling or userspace (e.g. LOW_POWER) may cap policy->max
++	 * below policy->suspend_freq, causing __resolve_freq() to silently
++	 * clamp the target below the BootROM-required suspend OPP. Temporarily
++	 * widen policy bounds for the suspend transition; cpufreq_resume()
++	 * reapplies policy limits via cpufreq_start_governor().
++	 */
++	down_write(&policy->rwsem);
++	saved_min = policy->min;
++	saved_max = policy->max;
++	if (policy->min > policy->suspend_freq)
++		policy->min = policy->suspend_freq;
++	if (policy->max < policy->suspend_freq)
++		policy->max = policy->suspend_freq;
++
+ 	ret = __cpufreq_driver_target(policy, policy->suspend_freq,
+ 			CPUFREQ_RELATION_H);
++
++	policy->min = saved_min;
++	policy->max = saved_max;
++	up_write(&policy->rwsem);
++
+ 	if (ret)
+ 		pr_err("%s: unable to set suspend-freq: %u. err: %d\n",
+ 				__func__, policy->suspend_freq, ret);
+diff --git a/drivers/devfreq/devfreq.c b/drivers/devfreq/devfreq.c
+--- a/drivers/devfreq/devfreq.c
++++ b/drivers/devfreq/devfreq.c
+@@ -1172,8 +1172,12 @@
+ 	}
+ 
+ 	if (devfreq->suspend_freq) {
++		unsigned long resume_freq;
++
+ 		mutex_lock(&devfreq->lock);
++		resume_freq = devfreq->resume_freq ?: devfreq->previous_freq;
+ 		ret = devfreq_set_target(devfreq, devfreq->suspend_freq, 0);
++		devfreq->resume_freq = resume_freq;
+ 		mutex_unlock(&devfreq->lock);
+ 		if (ret)
+ 			return ret;
+-- 
+2.43.0

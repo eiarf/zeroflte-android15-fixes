@@ -252,6 +252,23 @@ def check_manifest_and_66_sync() -> None:
                 fail(f"0029 patch missing expected marker: {tok}")
         ok("Kernel patch 0029 (Hardware FIMC-IS ISP + OTF + S5K2P2/IMX240/S5K4E6 + SysMMU/CMU/DT) verified")
 
+    p31 = ROOT / "patches/kernel/0031-zeroflte-deep-sleep-opp-suspend-and-asv0-rails.patch"
+    if not p31.is_file():
+        fail(f"Missing kernel deep-sleep root-cause patch: {p31.name}")
+    else:
+        t31 = p31.read_text(encoding="utf-8")
+        for tok in (
+            "+			opp-suspend;",
+            "+	down_write(&policy->rwsem);",
+            "+		resume_freq = devfreq->resume_freq ?: devfreq->previous_freq;",
+            "+					regulator-ramp-delay = <6000>;",
+            "+			opp-microvolt = <825000 825000 1000000>;",
+            "+			opp-microvolt = <906250 906250 1000000>;",
+        ):
+            if tok not in t31:
+                fail(f"0031 patch missing expected marker: {tok}")
+        ok("Kernel patch 0031 (opp-suspend, cpufreq/devfreq suspend, ASV0+EMA rails) verified")
+
     apply_sh = (ROOT / "scripts/apply_patches.sh").read_text(encoding="utf-8")
     for req_patch in (
         "patches/art/0001-Align-boot-image-and-oat-files-to-64KiB-for-contiguo.patch",
@@ -360,16 +377,16 @@ def check_66_device_tree_and_hals() -> None:
         "top-app/cpu.uclamp.latency_sensitive 1",
         "on property:vendor.touch.inhibit=1 && property:vendor.touch.stmfts.input=*",
         "write /sys/class/input/${vendor.touch.stmfts.input}/inhibited 1",
-        "zeroflte_pre_deep 60000000000",
-        "wake_unlock zeroflte_pre_deep",
     ):
         if req_pwr not in rc_pwr:
             fail(f"init.power.rc missing required Linux 6.6 fix: {req_pwr}")
-    if "zeroflte_pre_deep 1200000000000" in rc_pwr:
-        fail("init.power.rc still has 20-minute wakelock instead of 60-second grace window")
+    if "zeroflte_pre_deep" in rc_pwr:
+        fail("init.power.rc still contains masking wake_lock workaround (zeroflte_pre_deep)")
+    if "scaling_max_freq 800000" in rc_pwr:
+        fail("init.power.rc still contains screen-off scaling_max_freq 800000 clamp")
     if "clkgate_enable" in rc_pwr:
         fail("init.power.rc still references nonexistent Linux 6.6 UFS clkgate_enable sysfs")
-    ok("init.power.rc verified (foreground 0-6, policy0/1 down_hold_us, teo, EAS=0, stmfts inhibit fix, 60s pre-deep sleep)")
+    ok("init.power.rc verified (foreground 0-6, policy0/1 down_hold_us, teo, EAS=0, stmfts inhibit, zero masking wakelocks)")
 
     # init.postboot.sh runtime PM hygiene
     pb = (COMMON / "ramdisk/bin/init.postboot.sh").read_text(encoding="utf-8")
