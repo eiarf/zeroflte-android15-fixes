@@ -1,0 +1,97 @@
+diff --git a/arch/arm64/configs/zeroflte_gki.fragment b/arch/arm64/configs/zeroflte_gki.fragment
+index 111111111..222222222 100644
+--- a/arch/arm64/configs/zeroflte_gki.fragment
++++ b/arch/arm64/configs/zeroflte_gki.fragment
+@@ -404,7 +404,7 @@ CONFIG_VIDEO_SAMSUNG_S5P_MFC=m
+ CONFIG_VIDEO_IMX_MIPI_CSIS=m
+ CONFIG_VIDEO_EXYNOS7_FLITE=m
+ CONFIG_VIDEO_EXYNOS7_FIMC_IS=m
+-CONFIG_CMA_SIZE_MBYTES=32
++CONFIG_CMA_SIZE_MBYTES=64
+ 
+ CONFIG_MAX86900=m
+ 
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 111111111..222222222 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -482,6 +482,45 @@ leave_handle_frame:
+ 		s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+ }
+ 
++/*
++ * Non-fatal per-frame decoder error recovery (e.g. error 0x64 on corrupted
++ * or seeked bitstream frames). Drop only the offending source buffer and keep
++ * the context in MFCINST_RUNNING so userspace (v4l2_codec2 / TikTok) can
++ * continue decoding subsequent frames instead of hitting a wedged context.
++ * Caller holds dev->irqlock.
++ */
++static void s5p_mfc_handle_frame_error(struct s5p_mfc_ctx *ctx,
++				       unsigned int reason, unsigned int err)
++{
++	struct s5p_mfc_dev *dev = ctx->dev;
++	struct s5p_mfc_buf *src_buf;
++
++	mfc_err("Decoder frame error: %08x (ctx %d, state %d)\n",
++		err, ctx->num, ctx->state);
++
++	if (!list_empty(&ctx->src_queue)) {
++		src_buf = list_entry(ctx->src_queue.next,
++				     struct s5p_mfc_buf, list);
++		list_del(&src_buf->list);
++		ctx->src_queue_cnt--;
++		vb2_buffer_done(&src_buf->b->vb2_buf, VB2_BUF_STATE_ERROR);
++	}
++	ctx->consumed_stream = 0;
++
++	if ((ctx->src_queue_cnt == 0 && ctx->state != MFCINST_FINISHING) ||
++	    ctx->dst_queue_cnt < ctx->pb_count)
++		clear_work_bit(ctx);
++
++	s5p_mfc_hw_call(dev->mfc_ops, clear_int_flags, dev);
++	wake_up_ctx(ctx, reason, err);
++	WARN_ON(test_and_clear_bit(0, &dev->hw_lock) == 0);
++	s5p_mfc_clock_off();
++	if (test_bit(0, &dev->enter_suspend))
++		wake_up_dev(dev, reason, err);
++	else
++		s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
++}
++
+ /* Error handling for interrupt */
+ static void s5p_mfc_handle_error(struct s5p_mfc_dev *dev,
+ 		struct s5p_mfc_ctx *ctx, unsigned int reason, unsigned int err)
+@@ -707,6 +743,10 @@ static irqreturn_t s5p_mfc_irq(int irq, void *priv)
+ 				dec_err == S5P_FIMV_ERR_INCOMPLETE_FRAME ||
+ 				dec_err == S5P_FIMV_ERR_TIMEOUT))
+ 			s5p_mfc_handle_frame(ctx, reason, err);
++		else if (ctx && ctx->type == MFCINST_DECODER &&
++			 ctx->state == MFCINST_RUNNING &&
++			 dec_err > 0 && dec_err < dev->warn_start)
++			s5p_mfc_handle_frame_error(ctx, reason, err);
+ 		else
+ 			s5p_mfc_handle_error(dev, ctx, reason, err);
+ 		clear_bit(0, &dev->enter_suspend);
+@@ -1242,7 +1282,7 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ 	unsigned long mem_size = SZ_4M;
+ 
+ 	if (IS_ENABLED(CONFIG_DMA_CMA) || exynos_is_iommu_available(dev))
+-		mem_size = SZ_8M;
++		mem_size = IS_MFCV9_PLUS(mfc_dev) ? SZ_32M : SZ_8M;
+ 
+ 	if (mfc_mem_size)
+ 		mem_size = memparse(mfc_mem_size, NULL);
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 111111111..222222222 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -1225,8 +1225,7 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		if (IS_MFCV6_PLUS(dev) &&
+ 		    (ctx->state == MFCINST_RUNNING ||
+ 		     ctx->state == MFCINST_FINISHING ||
+-		     ctx->state == MFCINST_FINISHED ||
+-		     ctx->state == MFCINST_ERROR)) {
++		     ctx->state == MFCINST_FINISHED)) {
+ 			ctx->dpb_flush_flag = 1;
+ 			ctx->state = MFCINST_FLUSH;
+ 			set_work_bit_irqsave(ctx);

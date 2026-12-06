@@ -1,0 +1,35 @@
+From 84940afdd161657abe29bba79b26ae039f657664 Mon Sep 17 00:00:00 2001
+From: Angger <eiarf@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 12:56:09 +0000
+Subject: [PATCH] arm64: dts: exynos7420: preserve wm1840 reset in sleep
+
+---
+ arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+index fb537aa15..7a69f1fb6 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte.dts
+@@ -1691,11 +1691,17 @@ cfg_wlanen: cfg-wlanen-pins {
+ 		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
+ 	};
+ 
+-	/* WM1840 reset */
++	/*
++	 * WM1840 reset (gpf4-0, active low): keep its output level through sleep
++	 * so PAD_RETENTION_BUS1 does not pulse reset LOW during SYS_SLEEP and
++	 * wipe an active codec behind kernel regcache.
++	 */
+ 	codec_reset: codec-reset-pins {
+ 		samsung,pins = "gpf4-0";
+ 		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+ 		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+ 	};
+ 
+ 	/*
+-- 
+2.43.0
+

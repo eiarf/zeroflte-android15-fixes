@@ -1,0 +1,89 @@
+From 72b189d7a84c4c450b35b7a930b128d35cca8e50 Mon Sep 17 00:00:00 2001
+From: eiarf <eiarf@local>
+Date: Sun, 6 Dec 2026 09:19:58 +0000
+Subject: [PATCH] arm64: dts: exynos7420: hold PMIC_WRST_IN (gpf3-0) HIGH in
+ SYS_SLEEP
+
+---
+ .../exynos7420-zeroflte-touch-power.dtsi      |  2 +-
+ drivers/mfd/sec-core.c                        | 30 ++++++++++++++++---
+ 2 files changed, 27 insertions(+), 5 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+index 9e25698f4..3a45aac0f 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+@@ -27,7 +27,7 @@ pmic@66 {
+ 			interrupt-parent = <&gpa3>;
+ 			interrupts = <7 IRQ_TYPE_LEVEL_LOW>;
+ 			pinctrl-names = "default";
+-			pinctrl-0 = <&pmic_irq>;
++			pinctrl-0 = <&pmic_irq &pm_wrsti>;
+ 			wakeup-source;
+ 
+ 			regulators {
+diff --git a/drivers/mfd/sec-core.c b/drivers/mfd/sec-core.c
+index a28da83b4..3653bcff0 100644
+--- a/drivers/mfd/sec-core.c
++++ b/drivers/mfd/sec-core.c
+@@ -140,9 +140,6 @@ static bool s2mps11_volatile(struct device *dev, unsigned int reg)
+  */
+ static bool s2mps15_volatile(struct device *dev, unsigned int reg)
+ {
+-	if (reg > S2MPS15_REG_LDODSCH4)
+-		return true;
+-
+ 	switch (reg) {
+ 	case S2MPS15_REG_INT1:
+ 	case S2MPS15_REG_INT2:
+@@ -216,7 +213,7 @@ static const struct regmap_config s2mps15_regmap_config = {
+ 	.reg_bits = 8,
+ 	.val_bits = 8,
+ 
+-	.max_register = 0xff,
++	.max_register = S2MPS15_REG_LDODSCH4,
+ 	.volatile_reg = s2mps15_volatile,
+ 	/* Sparse: a register is read from the PMIC once, then cached. */
+ 	.cache_type = REGCACHE_MAPLE,
+@@ -456,6 +453,30 @@ static int sec_pmic_suspend(struct device *dev)
+ 	return 0;
+ }
+ 
++static void s2mps15_verify_resume_rails(struct sec_pmic_dev *sec_pmic)
++{
++	struct regmap *rm = sec_pmic->regmap_pmic;
++	unsigned int b1 = 0, b2 = 0, b3 = 0, b4 = 0, l7 = 0, l9 = 0;
++
++	if (sec_pmic->device_type != S2MPS15X || !rm)
++		return;
++	regcache_cache_bypass(rm, true);
++	regmap_read(rm, S2MPS15_REG_B1CTRL2, &b1);
++	regmap_read(rm, S2MPS15_REG_B2CTRL2, &b2);
++	regmap_read(rm, S2MPS15_REG_B3CTRL2, &b3);
++	regmap_read(rm, S2MPS15_REG_B4CTRL2, &b4);
++	regmap_read(rm, S2MPS15_REG_L7CTRL, &l7);
++	regmap_read(rm, S2MPS15_REG_L9CTRL, &l9);
++	regcache_cache_bypass(rm, false);
++	dev_info_once(sec_pmic->dev,
++		      "s2mps15 resume rails: b1=%#x b2=%#x b3=%#x b4=%#x l7=%#x l9=%#x\n",
++		      b1, b2, b3, b4, l7, l9);
++	if (b3 < 0x58 || (l9 & 0x3f) < 0x20)
++		dev_err(sec_pmic->dev,
++			"s2mps15 WRSTBI/OTP reset detected on resume: b1=%#x b2=%#x b3=%#x b4=%#x l7=%#x l9=%#x\n",
++			b1, b2, b3, b4, l7, l9);
++}
++
+ static int sec_pmic_resume(struct device *dev)
+ {
+ 	struct i2c_client *i2c = to_i2c_client(dev);
+@@ -464,6 +485,7 @@ static int sec_pmic_resume(struct device *dev)
+ 	if (device_may_wakeup(dev))
+ 		disable_irq_wake(sec_pmic->irq);
+ 	enable_irq(sec_pmic->irq);
++	s2mps15_verify_resume_rails(sec_pmic);
+ 
+ 	return 0;
+ }
+-- 
+2.43.0
+

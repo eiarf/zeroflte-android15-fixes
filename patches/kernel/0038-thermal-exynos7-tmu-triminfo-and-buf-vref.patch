@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zeroflte-fixes <zeroflte@local>
+Date: Sun, 6 Dec 2026 09:42:00 +0700
+Subject: [PATCH] thermal: exynos7: match 3.10 TRIMINFO 9-bit / BUF_VREF / CALIB_SEL handling
+
+- drivers/thermal/samsung/exynos_tmu.c:
+  * Set max_efuse_value = 0x1ff for SOC_ARCH_EXYNOS7 (9-bit TRIMINFO
+    [8:0]) instead of 100 so valid eFuse codes >= 101 are not silently
+    discarded and replaced with efuse_value=75.
+  * In exynos7_tmu_initialize(): wait for SENSOR_P0, read TRIMINFO,
+    parse 9-bit temp_error1 ([8:0]), 9-bit temp_error2 ([17:9]),
+    5-bit BUF_VREF ([22:18]) for reference_voltage, and CALIB_SEL (bit 23)
+    for 2-point vs 1-point trimming matching 3.10 exynos7420_thermal.c,
+    with divide-by-zero guard and boot diagnostic log.
+  * In exynos7_tmu_control(): wait for STATUS bit 0 idle before updating
+    CONTROL, matching 3.10 cal_tmu7420.c.
+
+---
+ drivers/thermal/samsung/exynos_tmu.c | 49 ++++++++++++++++++++++++++--
+ 1 file changed, 47 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/thermal/samsung/exynos_tmu.c b/drivers/thermal/samsung/exynos_tmu.c
+index 111111111..222222222 100644
+--- a/drivers/thermal/samsung/exynos_tmu.c
++++ b/drivers/thermal/samsung/exynos_tmu.c
+@@ -12,6 +12,7 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/delay.h>
+ #include <linux/io.h>
+ #include <linux/interrupt.h>
+ #include <linux/module.h>
+@@ -541,11 +542,38 @@ static void exynos7_tmu_set_trip_hyst(struct exynos_tmu_data *data,
+ 
+ static void exynos7_tmu_initialize(struct platform_device *pdev)
+ {
+ 	struct exynos_tmu_data *data = platform_get_drvdata(pdev);
+-	unsigned int trim_info;
++	unsigned int trim_info, vref;
++	int tries = 200;
++
++	while (((readl(data->base + EXYNOS_TMU_REG_STATUS) >> 8) & 0x7) && --tries)
++		udelay(2);
+ 
+ 	trim_info = readl(data->base + EXYNOS_TMU_REG_TRIMINFO);
+ 	sanitize_temp_error(data, trim_info);
++	data->temp_error2 = (trim_info >> 9) & EXYNOS7_TMU_TEMP_MASK;
++
++	if (trim_info & EXYNOS5433_TRIMINFO_CALIB_SEL_MASK) {
++		if (data->temp_error2 > data->temp_error1)
++			data->cal_type = TYPE_TWO_POINT_TRIMMING;
++		else
++			data->cal_type = TYPE_ONE_POINT_TRIMMING;
++	} else {
++		data->cal_type = TYPE_ONE_POINT_TRIMMING;
++	}
++
++	vref = (trim_info >> 18) & 0x1f;
++	if (vref)
++		data->reference_voltage = vref;
++
++	dev_info(&pdev->dev,
++		 "exynos7-tmu: trim=%#x ctrl=%#x st=%#x raw=%u cal=%dpt err1=%u err2=%u vref=%u\n",
++		 trim_info,
++		 readl(data->base + EXYNOS_TMU_REG_CONTROL),
++		 readl(data->base + EXYNOS_TMU_REG_STATUS),
++		 readw(data->base + EXYNOS_TMU_REG_CURRENT_TEMP) & EXYNOS7_TMU_TEMP_MASK,
++		 data->cal_type == TYPE_TWO_POINT_TRIMMING ? 2 : 1,
++		 data->temp_error1, data->temp_error2, data->reference_voltage);
+ }
+ 
+ static void exynos4210_tmu_control(struct platform_device *pdev, bool on)
+@@ -615,8 +646,20 @@ static void exynos7_tmu_control(struct platform_device *pdev, bool on)
+ {
+ 	struct exynos_tmu_data *data = platform_get_drvdata(pdev);
+ 	struct thermal_zone_device *tz = data->tzd;
+ 	struct thermal_trip trip;
+ 	unsigned int con, interrupt_en = 0, i;
++	int tries = 2000;
++
++	con = readl(data->base + EXYNOS_TMU_REG_CONTROL);
++	if (con & BIT(EXYNOS_TMU_CORE_EN_SHIFT)) {
++		con &= ~BIT(EXYNOS_TMU_CORE_EN_SHIFT);
++		writel(con, data->base + EXYNOS_TMU_REG_CONTROL);
++	}
++
++	while (!(readl(data->base + EXYNOS_TMU_REG_STATUS) & 0x1) && --tries)
++		udelay(2);
++	if (!tries)
++		dev_warn(&pdev->dev, "exynos7-tmu: busy waiting idle\n");
+ 
+ 	con = get_con_reg(data, readl(data->base + EXYNOS_TMU_REG_CONTROL));
+ 
+@@ -958,8 +1002,8 @@ static int exynos_map_dt_data(struct platform_device *pdev)
+ 		data->gain = 9;
+ 		data->reference_voltage = 17;
+ 		data->efuse_value = 75;
+ 		data->min_efuse_value = 15;
+-		data->max_efuse_value = 100;
++		data->max_efuse_value = 0x1ff;
+ 		break;
+ 	default:
+ 		dev_err(&pdev->dev, "Platform not supported\n");
+-- 
+2.43.0
