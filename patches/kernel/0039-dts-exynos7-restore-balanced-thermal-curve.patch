@@ -1,0 +1,182 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zeroflte-fixes <zeroflte@local>
+Date: Sun, 6 Dec 2026 09:54:00 +0700
+Subject: [PATCH] arm64: dts: exynos7: restore stock 75-110C trip points with progressive cooling
+
+The aggressive 68/74/80/85C trip curve and 85C minimum-OPP clamp caused
+normal Exynos 7420 active/charging temperatures (82-94C at TMU0) to lock
+Atlas A57 to 800 MHz, Apollo A53 to 900/400 MHz, and Panfrost GPU to
+266 MHz, producing severe TikTok UI/video stutter (96% jank, 4.95s GPU
+stalls).
+
+Restore stock-parity 75/80/85/90/95/100/110C passive trips (keeping the
+115C critical shutdown intact) with smooth 5C hysteresis and progressive
+7-step cooling maps so UI/video keeps adequate CPU/GPU headroom up to 94C
+while 95C/100C/110C sheds load cleanly ahead of critical trip.
+
+---
+ .../boot/dts/exynos/exynos7-trip-points.dtsi  | 28 +++----
+ arch/arm64/boot/dts/exynos/exynos7.dtsi       | 75 ++++++++++---------
+ 2 files changed, 54 insertions(+), 49 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi b/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
+index b02d47f66..111111111 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7-trip-points.dtsi
+@@ -8,37 +8,37 @@
+ 
+ trips {
+ 	cpu_alert0: cpu-alert-0 {
+-		temperature = <68000>; /* millicelsius */
+-		hysteresis = <4000>; /* millicelsius */
++		temperature = <75000>; /* millicelsius */
++		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert1: cpu-alert-1 {
+-		temperature = <74000>; /* millicelsius */
+-		hysteresis = <4000>; /* millicelsius */
++		temperature = <80000>; /* millicelsius */
++		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert2: cpu-alert-2 {
+-		temperature = <80000>; /* millicelsius */
+-		hysteresis = <4000>; /* millicelsius */
++		temperature = <85000>; /* millicelsius */
++		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert3: cpu-alert-3 {
+-		temperature = <85000>; /* millicelsius */
++		temperature = <90000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert4: cpu-alert-4 {
+-		temperature = <90000>; /* millicelsius */
++		temperature = <95000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert5: cpu-alert-5 {
+-		temperature = <95000>; /* millicelsius */
++		temperature = <100000>; /* millicelsius */
+ 		hysteresis = <5000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+ 	cpu_alert6: cpu-alert-6 {
+-		temperature = <105000>; /* millicelsius */
++		temperature = <110000>; /* millicelsius */
+ 		hysteresis = <10000>; /* millicelsius */
+ 		type = "passive";
+ 	};
+diff --git a/arch/arm64/boot/dts/exynos/exynos7.dtsi b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+index 111111111..222222222 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7.dtsi
+@@ -1760,63 +1760,77 @@
+ 			cooling-maps {
+ 				map0 {
+-					/* 68 C: A57 1600 MHz (smooth thermal step, GPU untouched) */
++					/* 75 C: A57 1600 MHz (GPU/A53 untouched) */
+ 					trip = <&cpu_alert0>;
+ 					cooling-device = <&cpu_atlas0 2 2>,
+ 						 <&cpu_atlas1 2 2>,
+ 						 <&cpu_atlas2 2 2>,
+ 						 <&cpu_atlas3 2 2>;
+ 				};
+ 				map1 {
+-					/* 74 C: A57 1400 MHz, GPU 600 MHz */
++					/* 80 C: A57 1400 MHz, GPU 600 MHz */
+ 					trip = <&cpu_alert1>;
+ 					cooling-device = <&cpu_atlas0 4 4>,
+ 						 <&cpu_atlas1 4 4>,
+ 						 <&cpu_atlas2 4 4>,
+ 						 <&cpu_atlas3 4 4>,
+ 						 <&gpu 1 1>;
+ 				};
+ 				map2 {
+-					/* 80 C: A57 1100 MHz, A53 1400 MHz, GPU 544 MHz */
++					/* 85 C: A57 1200 MHz, A53 1400 MHz, GPU 544 MHz */
+ 					trip = <&cpu_alert2>;
+-					cooling-device = <&cpu_atlas0 7 7>,
+-						 <&cpu_atlas1 7 7>,
+-						 <&cpu_atlas2 7 7>,
+-						 <&cpu_atlas3 7 7>,
++					cooling-device = <&cpu_atlas0 6 6>,
++						 <&cpu_atlas1 6 6>,
++						 <&cpu_atlas2 6 6>,
++						 <&cpu_atlas3 6 6>,
+ 						 <&cpu_apollo0 1 1>,
+ 						 <&cpu_apollo1 1 1>,
+ 						 <&cpu_apollo2 1 1>,
+ 						 <&cpu_apollo3 1 1>,
+ 						 <&gpu 2 2>;
+ 				};
+ 				map3 {
+-					/* 85 C: A57 800 MHz, A53 1200 MHz, GPU 420 MHz */
++					/* 90 C: A57 1000 MHz, A53 1296 MHz, GPU 544 MHz */
+ 					trip = <&cpu_alert3>;
+-					cooling-device = <&cpu_atlas0 10 10>,
+-						 <&cpu_atlas1 10 10>,
+-						 <&cpu_atlas2 10 10>,
+-						 <&cpu_atlas3 10 10>,
+-						 <&cpu_apollo0 3 3>,
+-						 <&cpu_apollo1 3 3>,
+-						 <&cpu_apollo2 3 3>,
+-						 <&cpu_apollo3 3 3>,
+-						 <&gpu 3 3>;
++					cooling-device = <&cpu_atlas0 8 8>,
++						 <&cpu_atlas1 8 8>,
++						 <&cpu_atlas2 8 8>,
++						 <&cpu_atlas3 8 8>,
++						 <&cpu_apollo0 2 2>,
++						 <&cpu_apollo1 2 2>,
++						 <&cpu_apollo2 2 2>,
++						 <&cpu_apollo3 2 2>,
++						 <&gpu 2 2>;
+ 				};
+ 				map4 {
+-					/* 90 C: A53 900 MHz, GPU 266 MHz */
++					/* 95 C: A57 800 MHz, A53 1104 MHz, GPU 420 MHz */
+ 					trip = <&cpu_alert4>;
+-					cooling-device = <&cpu_apollo0 6 6>,
+-						 <&cpu_apollo1 6 6>,
+-						 <&cpu_apollo2 6 6>,
+-						 <&cpu_apollo3 6 6>,
+-						 <&gpu 5 5>;
++					cooling-device = <&cpu_atlas0 10 10>,
++						 <&cpu_atlas1 10 10>,
++						 <&cpu_atlas2 10 10>,
++						 <&cpu_atlas3 10 10>,
++						 <&cpu_apollo0 4 4>,
++						 <&cpu_apollo1 4 4>,
++						 <&cpu_apollo2 4 4>,
++						 <&cpu_apollo3 4 4>,
++						 <&gpu 3 3>;
+ 				};
+ 				map5 {
+-					/* 95 C: A53 400 MHz */
++					/* 100 C: A53 900 MHz, GPU 350 MHz */
+ 					trip = <&cpu_alert5>;
++					cooling-device = <&cpu_apollo0 6 6>,
++						 <&cpu_apollo1 6 6>,
++						 <&cpu_apollo2 6 6>,
++						 <&cpu_apollo3 6 6>,
++						 <&gpu 4 4>;
++				};
++				map6 {
++					/* 110 C: A53 400 MHz, GPU 266 MHz */
++					trip = <&cpu_alert6>;
+ 					cooling-device = <&cpu_apollo0 11 11>,
+ 						 <&cpu_apollo1 11 11>,
+ 						 <&cpu_apollo2 11 11>,
+-						 <&cpu_apollo3 11 11>;
++						 <&cpu_apollo3 11 11>,
++						 <&gpu 5 5>;
+ 				};
+ 			};
+ 		};
+-- 
+2.43.0

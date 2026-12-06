@@ -1,0 +1,527 @@
+diff --git a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+index 111111111..222222222 100644
+--- a/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7420-zeroflte-touch-power.dtsi
+@@ -39,7 +39,6 @@ vdd_atlas: BUCK2 {
+ 					regulator-name = "vdd_atlas";
+ 					regulator-min-microvolt = <500000>;
+ 					regulator-max-microvolt = <1300000>;
+-					regulator-ramp-delay = <6000>;
+ 					regulator-always-on;
+ 					regulator-boot-on;
+ 				};
+@@ -48,7 +47,6 @@ vdd_apollo: BUCK3 {
+ 					regulator-name = "vdd_apollo";
+ 					regulator-min-microvolt = <500000>;
+ 					regulator-max-microvolt = <1200000>;
+-					regulator-ramp-delay = <6000>;
+ 					regulator-always-on;
+ 					regulator-boot-on;
+ 				};
+diff --git a/drivers/devfreq/exynos-bus.c b/drivers/devfreq/exynos-bus.c
+index 111111111..222222222 100644
+--- a/drivers/devfreq/exynos-bus.c
++++ b/drivers/devfreq/exynos-bus.c
+@@ -500,6 +500,12 @@ static int exynos_bus_resume(struct device *dev)
+ 		return ret;
+ 	}
+ 
++	ret = devfreq_resume_device(bus->devfreq);
++	if (ret < 0) {
++		dev_err(dev, "failed to resume the devfreq device\n");
++		return ret;
++	}
++
+ 	return 0;
+ }
+ 
+@@ -508,9 +514,16 @@ static int exynos_bus_suspend(struct device *dev)
+ 	struct exynos_bus *bus = dev_get_drvdata(dev);
+ 	int ret;
+ 
++	ret = devfreq_suspend_device(bus->devfreq);
++	if (ret < 0) {
++		dev_err(dev, "failed to suspend the devfreq device\n");
++		return ret;
++	}
++
+ 	ret = exynos_bus_disable_edev(bus);
+ 	if (ret < 0) {
+ 		dev_err(dev, "failed to disable the devfreq-event devices\n");
++		devfreq_resume_device(bus->devfreq);
+ 		return ret;
+ 	}
+ 
+diff --git a/drivers/memory/samsung/exynos7420-dmc.c b/drivers/memory/samsung/exynos7420-dmc.c
+index 111111111..222222222 100644
+--- a/drivers/memory/samsung/exynos7420-dmc.c
++++ b/drivers/memory/samsung/exynos7420-dmc.c
+@@ -1572,6 +1572,19 @@ static int exynos7420_dmc_probe(struct platform_device *pdev)
+ 	 */
+ 	dmc->cur = detect_level(dmc);
+ 	pll_rate = clk_get_rate(dmc->fout_mif_pll);
++	if (dmc->cur == 0 && dmc->cur_uv > 0 && dmc->cur_uv < dmc->uv[0]) {
++		/*
++		 * S-Boot may leave a higher-ASV chip at a lower LV0 voltage
++		 * than the conservative ASV0 table; raise vdd_mif before
++		 * enabling dynamic MIF switching and opp-suspend.
++		 */
++		ret = regulator_set_voltage(dmc->vdd, dmc->uv[0], INT_MAX);
++		if (!ret)
++			dmc->cur_uv = regulator_get_voltage(dmc->vdd);
++		else
++			dev_warn(dev, "cannot raise vdd_mif from %d to %u uV: %d\n",
++				 dmc->cur_uv, dmc->uv[0], ret);
++	}
+ 	dmc->can_switch = dmc->cur == 0 &&
+ 		clk_get_parent(dmc->mout_aclk_mif_pll) == dmc->mout_topc_mif_pll &&
+ 		pll_rate == levels[0].khz * 2000 && mux_ctrl_by_cmuc(dmc) &&
+diff --git a/drivers/mfd/sec-core.c b/drivers/mfd/sec-core.c
+index 111111111..222222222 100644
+--- a/drivers/mfd/sec-core.c
++++ b/drivers/mfd/sec-core.c
+@@ -141,5 +141,8 @@ static bool s2mps11_volatile(struct device *dev, unsigned int reg)
+ static bool s2mps15_volatile(struct device *dev, unsigned int reg)
+ {
++	if (reg > S2MPS15_REG_LDODSCH4)
++		return true;
++
+ 	switch (reg) {
+ 	case S2MPS15_REG_INT1:
+ 	case S2MPS15_REG_INT2:
+@@ -213,7 +216,7 @@ static const struct regmap_config s2mps15_regmap_config = {
+ 	.reg_bits = 8,
+ 	.val_bits = 8,
+ 
+-	.max_register = S2MPS15_REG_LDODSCH4,
++	.max_register = 0xff,
+ 	.volatile_reg = s2mps15_volatile,
+ 	/* Sparse: a register is read from the PMIC once, then cached. */
+ 	.cache_type = REGCACHE_MAPLE,
+diff --git a/drivers/regulator/s2mps11.c b/drivers/regulator/s2mps11.c
+index 111111111..222222222 100644
+--- a/drivers/regulator/s2mps11.c
++++ b/drivers/regulator/s2mps11.c
+@@ -4,8 +4,10 @@
+ //              http://www.samsung.com
+ 
+ #include <linux/bug.h>
++#include <linux/delay.h>
+ #include <linux/err.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/mutex.h>
+ #include <linux/slab.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+@@ -44,6 +46,12 @@ struct s2mps11_info {
+ 	 * sleep control.
+ 	 */
+ 	struct gpio_desc **ext_control_gpiod;
++
++	/* S2MPS15 LDO7 (Atlas SRAM) / LDO9 (Apollo SRAM) DVS ceiling guard. */
++	struct mutex s2mps15_dvs_lock;
++	bool s2mps15_dvs_en[2];
++	bool s2mps15_dvs_sync[2];
++	u8 s2mps15_dvs_delta[2];
+ };
+ 
+ static int get_ramp_delay(int ramp_delay)
+@@ -706,6 +714,94 @@ static const struct regulator_ops s2mps15_reg_ldo_ops = {
+ 	.set_voltage_sel	= regulator_set_voltage_sel_regmap,
+ };
+ 
++#define S2MPS15_LDO_DVS_SYNC_BIT	BIT(2)
++#define S2MPS15_LDO_DVS_DELTA_SHIFT	3
++#define S2MPS15_LDO_DVS_DELTA_MASK	0x3
++#define S2MPS15_LDO_DVS_MAX_UV		1175000
++#define S2MPS15_LDO_DVS_PARK_SEL	0x7c	/* 1075 mV */
++#define S2MPS15_LDO_DVS_PARK_UV		1075000
++#define S2MPS15_LDO_DVS_FIX_SEL		0x23	/* 1175 mV on LDO7/LDO9 */
++
++static int s2mps15_set_ldo_dvs_sync(struct regulator_dev *rdev, int idx,
++				    bool sync_en)
++{
++	struct s2mps11_info *s2mps11 = rdev_get_drvdata(rdev);
++	unsigned int dvs_reg = (idx == 0) ? S2MPS15_REG_LDODVS1 :
++					    S2MPS15_REG_LDODVS3;
++	unsigned int old_sel = 0;
++	int old_uv, ramp, ret;
++
++	ret = regmap_read(rdev->regmap, rdev->desc->vsel_reg, &old_sel);
++	if (ret < 0)
++		return ret;
++	old_uv = regulator_list_voltage_linear_range(rdev,
++			old_sel & rdev->desc->vsel_mask);
++
++	ret = regmap_write(rdev->regmap, rdev->desc->vsel_reg,
++			   S2MPS15_LDO_DVS_PARK_SEL);
++	if (ret < 0)
++		return ret;
++
++	ramp = rdev->constraints->ramp_delay ?
++		rdev->constraints->ramp_delay : rdev->desc->ramp_delay;
++	if (!ramp)
++		ramp = 12500;
++	if (old_uv > 0 && old_uv != S2MPS15_LDO_DVS_PARK_UV)
++		udelay(DIV_ROUND_UP(abs(S2MPS15_LDO_DVS_PARK_UV - old_uv),
++				    ramp));
++
++	ret = regmap_update_bits(rdev->regmap, dvs_reg,
++				 S2MPS15_LDO_DVS_SYNC_BIT,
++				 sync_en ? S2MPS15_LDO_DVS_SYNC_BIT : 0);
++	if (ret < 0)
++		return ret;
++
++	s2mps11->s2mps15_dvs_sync[idx] = sync_en;
++	return 0;
++}
++
++static int s2mps15_buck_set_voltage_sel(struct regulator_dev *rdev,
++					unsigned int sel)
++{
++	struct s2mps11_info *s2mps11 = rdev_get_drvdata(rdev);
++	int rdev_id = rdev_get_id(rdev);
++	int idx, new_uv, delta_uv, ret;
++	bool want_sync;
++
++	if (rdev_id == S2MPS15_BUCK2)
++		idx = 0;
++	else if (rdev_id == S2MPS15_BUCK3)
++		idx = 1;
++	else
++		return regulator_set_voltage_sel_regmap(rdev, sel);
++
++	if (!s2mps11->s2mps15_dvs_en[idx])
++		return regulator_set_voltage_sel_regmap(rdev, sel);
++
++	new_uv = regulator_list_voltage_linear_range(rdev, sel);
++	if (new_uv < 0)
++		return new_uv;
++
++	delta_uv = s2mps11->s2mps15_dvs_delta[idx] ?
++		((s2mps11->s2mps15_dvs_delta[idx] - 1) * 25000 + 50000) : 0;
++	want_sync = (new_uv + delta_uv <= S2MPS15_LDO_DVS_MAX_UV);
++
++	mutex_lock(&s2mps11->s2mps15_dvs_lock);
++	if (want_sync != s2mps11->s2mps15_dvs_sync[idx]) {
++		ret = s2mps15_set_ldo_dvs_sync(rdev, idx, want_sync);
++		if (ret < 0) {
++			dev_warn(&rdev->dev,
++				 "failed to toggle LDO DVS sync=%d: %d\n",
++				 want_sync, ret);
++			mutex_unlock(&s2mps11->s2mps15_dvs_lock);
++			return ret;
++		}
++	}
++	ret = regulator_set_voltage_sel_regmap(rdev, sel);
++	mutex_unlock(&s2mps11->s2mps15_dvs_lock);
++	return ret;
++}
++
+ static const struct regulator_ops s2mps15_reg_buck_ops = {
+ 	.list_voltage		= regulator_list_voltage_linear_range,
+ 	.map_voltage		= regulator_map_voltage_linear_range,
+@@ -713,7 +806,7 @@ static const struct regulator_ops s2mps15_reg_buck_ops = {
+ 	.enable			= regulator_enable_regmap,
+ 	.disable		= regulator_disable_regmap,
+ 	.get_voltage_sel	= regulator_get_voltage_sel_regmap,
+-	.set_voltage_sel	= regulator_set_voltage_sel_regmap,
++	.set_voltage_sel	= s2mps15_buck_set_voltage_sel,
+ 	.set_voltage_time_sel	= regulator_set_voltage_time_sel,
+ };
+ 
+@@ -1153,6 +1246,117 @@ static int s2mps15_get_regulators(struct platform_device *pdev,
+ 	return 0;
+ }
+ 
++static void s2mps15_pmic_init(struct platform_device *pdev,
++			      struct regmap *regmap,
++			      struct s2mps11_info *s2mps11)
++{
++	static const unsigned int evt1_pwm_regs[] = {
++		S2MPS15_REG_B1CTRL1, S2MPS15_REG_B2CTRL1, S2MPS15_REG_B3CTRL1,
++		S2MPS15_REG_B4CTRL1, S2MPS15_REG_B5CTRL1, S2MPS15_REG_B6CTRL1,
++		S2MPS15_REG_B7CTRL1, S2MPS15_REG_B10CTRL1,
++	};
++	unsigned int reg_id = 0, reg59 = 0, dvs1 = 0, dvs3 = 0;
++	unsigned int l7 = 0, l9 = 0, reg5f = 0, reg60 = 0;
++	unsigned int rev, bsel = 0, delta_sel;
++	int i, ret;
++
++	mutex_init(&s2mps11->s2mps15_dvs_lock);
++
++	regmap_read(regmap, S2MPS15_REG_ID, &reg_id);
++	regmap_read(regmap, 0x59, &reg59);
++	regmap_read(regmap, S2MPS15_REG_LDODVS1, &dvs1);
++	regmap_read(regmap, S2MPS15_REG_LDODVS3, &dvs3);
++	regmap_read(regmap, S2MPS15_REG_L7CTRL, &l7);
++	regmap_read(regmap, S2MPS15_REG_L9CTRL, &l9);
++	regmap_read(regmap, 0x5f, &reg5f);
++	regmap_read(regmap, 0x60, &reg60);
++	rev = reg_id & 0x0f;
++
++	dev_info(&pdev->dev,
++		 "s2mps15 init: id=%#x reg59=%#x dvs1=%#x dvs3=%#x l7=%#x l9=%#x r5f=%#x r60=%#x\n",
++		 reg_id, reg59, dvs1, dvs3, l7, l9, reg5f, reg60);
++
++	/*
++	 * Match Samsung tw70-stock S2MPS15 LDO7/LDO9 SRAM DVS ceiling guard:
++	 * when S-Boot enables hardware tracking (bit 2), program the fixed
++	 * ceiling selector (0x23 = 1175 mV) and dynamically toggle SYNC/FIXED
++	 * in s2mps15_buck_set_voltage_sel().
++	 */
++	if (dvs1 & S2MPS15_LDO_DVS_SYNC_BIT) {
++		s2mps11->s2mps15_dvs_en[0] = true;
++		s2mps11->s2mps15_dvs_delta[0] =
++			(dvs1 >> S2MPS15_LDO_DVS_DELTA_SHIFT) &
++			S2MPS15_LDO_DVS_DELTA_MASK;
++		regmap_update_bits(regmap, S2MPS15_REG_L7CTRL,
++				   S2MPS15_LDO_VSEL_MASK,
++				   S2MPS15_LDO_DVS_FIX_SEL);
++		delta_sel = s2mps11->s2mps15_dvs_delta[0] ?
++			((s2mps11->s2mps15_dvs_delta[0] - 1) * 4 + 8) : 0;
++		regmap_read(regmap, S2MPS15_REG_B2CTRL2, &bsel);
++		s2mps11->s2mps15_dvs_sync[0] = (bsel + delta_sel <= 0x8c);
++		if (!s2mps11->s2mps15_dvs_sync[0])
++			regmap_update_bits(regmap, S2MPS15_REG_LDODVS1,
++					   S2MPS15_LDO_DVS_SYNC_BIT, 0);
++	}
++	if (dvs3 & S2MPS15_LDO_DVS_SYNC_BIT) {
++		s2mps11->s2mps15_dvs_en[1] = true;
++		s2mps11->s2mps15_dvs_delta[1] =
++			(dvs3 >> S2MPS15_LDO_DVS_DELTA_SHIFT) &
++			S2MPS15_LDO_DVS_DELTA_MASK;
++		regmap_update_bits(regmap, S2MPS15_REG_L9CTRL,
++				   S2MPS15_LDO_VSEL_MASK,
++				   S2MPS15_LDO_DVS_FIX_SEL);
++		delta_sel = s2mps11->s2mps15_dvs_delta[1] ?
++			((s2mps11->s2mps15_dvs_delta[1] - 1) * 4 + 8) : 0;
++		regmap_read(regmap, S2MPS15_REG_B3CTRL2, &bsel);
++		s2mps11->s2mps15_dvs_sync[1] = (bsel + delta_sel <= 0x8c);
++		if (!s2mps11->s2mps15_dvs_sync[1])
++			regmap_update_bits(regmap, S2MPS15_REG_LDODVS3,
++					   S2MPS15_LDO_DVS_SYNC_BIT, 0);
++	}
++
++	/* EVT1 silicon errata: forced PWM + BUCK3 sudden-off DVS fix. */
++	if (rev == 0x01 && !(reg59 & 0x10)) {
++		for (i = 0; i < ARRAY_SIZE(evt1_pwm_regs); i++) {
++			ret = regmap_update_bits(regmap, evt1_pwm_regs[i],
++						 0x0c, 0x0c);
++			if (ret)
++				dev_warn(&pdev->dev,
++					 "s2mps15 EVT1 PWM reg %#x err %d\n",
++					 evt1_pwm_regs[i], ret);
++		}
++		regmap_write(regmap, 0x80, 0x74);
++		regmap_write(regmap, 0x89, 0x34);
++		regmap_write(regmap, 0xf8, 0x51);
++		dev_info(&pdev->dev, "s2mps15: applied EVT1 PWM + BUCK3 DVS errata\n");
++	}
++
++	/* RTC 32kHz low jitter mode. */
++	ret = regmap_update_bits(regmap, S2MPS15_REG_RTC_BUF, 0x10, 0x10);
++	if (ret)
++		dev_warn(&pdev->dev, "s2mps15: RTC low jitter err %d\n", ret);
++
++	/* EVT2/EVT3 silicon errata: BUCK2/BUCK6 phase shedding off. */
++	if (rev == 0x02 || (rev == 0x01 && (reg59 & 0x10))) {
++		ret = regmap_write(regmap, 0x77, 0x6c);
++		ret |= regmap_write(regmap, 0x78, 0x94);
++		ret |= regmap_write(regmap, 0x8a, 0x94);
++		ret |= regmap_write(regmap, 0xf9, 0x11);
++		if (ret)
++			dev_warn(&pdev->dev, "s2mps15: EVT2/3 phase shedding err %d\n", ret);
++		else
++			dev_info(&pdev->dev, "s2mps15: applied EVT2/3 BUCK2/6 phase shedding off\n");
++	}
++
++	/* Deep-sleep wake-up sequence exchange: BUCK1 (MIF) <-> BUCK4 (INT). */
++	ret = regmap_write(regmap, 0x5f, 0xec);
++	ret |= regmap_write(regmap, 0x60, 0xbf);
++	if (ret)
++		dev_warn(&pdev->dev, "s2mps15: B1<->B4 wakeup seq err %d\n", ret);
++	else
++		dev_info(&pdev->dev, "s2mps15: applied B1<->B4 wakeup seq (0x5f=0xec 0x60=0xbf)\n");
++}
++
+ static int s2mps11_pmic_probe(struct platform_device *pdev)
+ {
+ 	struct sec_pmic_dev *iodev = dev_get_drvdata(pdev->dev.parent);
+@@ -1192,6 +1384,7 @@ static int s2mps11_pmic_probe(struct platform_device *pdev)
+ 					     &regulators);
+ 		if (ret)
+ 			return ret;
++		s2mps15_pmic_init(pdev, iodev->regmap_pmic, s2mps11);
+ 		break;
+ 	case S2MPU02:
+ 		rdev_num = ARRAY_SIZE(s2mpu02_regulators);
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 111111111..222222222 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -17,6 +17,7 @@
+ #include <linux/notifier.h>
+ #include <linux/power_supply.h>
+ #include <linux/reboot.h>
++#include <asm/barrier.h>
+ #include <asm/cputype.h>
+ 
+ #include <linux/soc/samsung/exynos-regs-pmu.h>
+@@ -108,6 +109,14 @@ static int exynos7_cpu_pm_notify(struct notifier_block *nb,
+ 		break;
+ 	case CPU_PM_ENTER_FAILED:
+ 	case CPU_PM_EXIT:
++		/*
++		 * Invalidate local TLB on power-down exit before restoring
++		 * LOCAL_PWR_CFG (matches Samsung tw70-stock and 6.18).
++		 */
++		dsb(nshst);
++		asm volatile("tlbi vmalle1");
++		dsb(nsh);
++		isb();
+ 		pmu_raw_writel(val | EXYNOS7_LOCAL_PWR_CFG, offset);
+ 		break;
+ 	}
+@@ -297,14 +306,18 @@ static void exynos7_pmu_sys_init(void)
+ 			   EXYNOS7_DBG_INITIATE_WAKEUP);
+ }
+ 
+-void exynos7_pmu_resume_init(void)
+-{
+-	exynos7_pmu_sys_init();
+-}
+-
+ static void exynos7_pmu_init(void)
+ {
+ 	exynos7_pmu_sys_init();
++	/*
++	 * Clear stale recovery/download reboot mode (e.g. 0x12345674) left in
++	 * ALIVE INFORM3 so an unplanned panic/watchdog reset boots normally
++	 * instead of landing in TWRP, while leaving INFORM2 untouched for
++	 * off-mode charger detection. Also latch PS_HOLD high as in stock/6.18.
++	 */
++	pmu_raw_writel(EXYNOS7_INFORM3_NORMAL, EXYNOS7_INFORM3);
++	exynos7_pmu_update(S5P_PS_HOLD_CONTROL, 0,
++			   S5P_PS_HOLD_EN | S5P_PS_HOLD_OUTPUT_HIGH);
+ 	cpu_pm_register_notifier(&exynos7_cpu_pm_nb);
+ 	register_reboot_notifier(&exynos7_pmu_reboot_nb);
+ 	register_sys_off_handler(SYS_OFF_MODE_POWER_OFF, SYS_OFF_PRIO_HIGH,
+diff --git a/drivers/soc/samsung/exynos-pmu.h b/drivers/soc/samsung/exynos-pmu.h
+index 111111111..222222222 100644
+--- a/drivers/soc/samsung/exynos-pmu.h
++++ b/drivers/soc/samsung/exynos-pmu.h
+@@ -44,9 +44,7 @@ extern u32 pmu_raw_readl(u32 offset);
+ 
+ #if defined(CONFIG_ARM64) && defined(CONFIG_SUSPEND)
+ void exynos7_pm_init(void);
+-void exynos7_pmu_resume_init(void);
+ #else
+ static inline void exynos7_pm_init(void) {}
+-static inline void exynos7_pmu_resume_init(void) {}
+ #endif
+ #endif /* __EXYNOS_PMU_H */
+diff --git a/drivers/soc/samsung/exynos7-pm.c b/drivers/soc/samsung/exynos7-pm.c
+index 111111111..222222222 100644
+--- a/drivers/soc/samsung/exynos7-pm.c
++++ b/drivers/soc/samsung/exynos7-pm.c
+@@ -25,6 +25,7 @@
+  * early wake, and only the sequencer is restored.
+  */
+ 
++#include <linux/cpu.h>
+ #include <linux/delay.h>
+ #include <linux/init.h>
+ #include <linux/moduleparam.h>
+@@ -34,6 +35,7 @@
+ #include <linux/psci.h>
+ #include <linux/soc/samsung/exynos-pmu.h>
+ #include <linux/suspend.h>
++#include <asm/barrier.h>
+ #include <asm/memory.h>
+ #include <asm/suspend.h>
+ 
+@@ -1008,15 +1010,29 @@ static int exynos7_pm_enter(suspend_state_t state)
+ 	}
+ 
+ restore:
+-	if (exynos7_pm_finish_sleep()) {
+-		exynos7_pm_restore_sfrs(exynos7_sleep_rcg,
+-					ARRAY_SIZE(exynos7_sleep_rcg));
+-		writel(0, exynos7_apollo_sram);
+-	} else {
+-		pr_info("exynos7-pm: early wake, the SoC stayed up\n");
++	{
++		bool slept = exynos7_pm_finish_sleep();
++
++		/*
++		 * Restore clock/EMA registers (including APOLLO_EMA_CON
++		 * 0x10050038) before switching Apollo L2 SRAM back to the
++		 * dual-rail LDO9 supply (0x10050054 = 0), matching Samsung
++		 * tw70-stock exynos-powermode.
++		 */
++		exynos7_pm_restore_sfrs(exynos7_sleep_clk,
++					ARRAY_SIZE(exynos7_sleep_clk));
++		dsb(sy);
++		isb();
++		if (slept) {
++			exynos7_pm_restore_sfrs(exynos7_sleep_rcg,
++						ARRAY_SIZE(exynos7_sleep_rcg));
++			writel(0, exynos7_apollo_sram);
++			dsb(sy);
++			isb();
++		} else {
++			pr_info("exynos7-pm: early wake, the SoC stayed up\n");
++		}
+ 	}
+-	exynos7_pm_restore_sfrs(exynos7_sleep_clk, ARRAY_SIZE(exynos7_sleep_clk));
+-	exynos7_pmu_resume_init();
+ 	writel(0, exynos7_sysram_ns + EXYNOS7_INFORM1);
+ 	pr_info("exynos7-pm: wakeup status %#x\n",
+ 		pmu_raw_readl(EXYNOS7_WAKEUP_STAT));
+@@ -1033,6 +1047,39 @@ static const struct platform_suspend_ops exynos7_pm_ops = {
+ 	.wake		= exynos7_pm_wake,
+ };
+ 
++/*
++ * Keep CPUs out of C2 core power-down during suspend/resume so secondary
++ * Apollo cores cannot enter/exit PSCI C2 mid-dpm_resume() before cpufreq
++ * and devfreq finish restoring clocks and rails (matches tw70-stock
++ * cpuidle-exynos64.c).
++ */
++static bool exynos7_idle_poll_held;
++
++static int exynos7_pm_notifier(struct notifier_block *nb,
++			       unsigned long action, void *data)
++{
++	switch (action) {
++	case PM_SUSPEND_PREPARE:
++		if (!exynos7_idle_poll_held) {
++			cpu_idle_poll_ctrl(true);
++			exynos7_idle_poll_held = true;
++		}
++		break;
++	case PM_POST_SUSPEND:
++		if (exynos7_idle_poll_held) {
++			cpu_idle_poll_ctrl(false);
++			exynos7_idle_poll_held = false;
++		}
++		break;
++	}
++
++	return NOTIFY_OK;
++}
++
++static struct notifier_block exynos7_pm_nb = {
++	.notifier_call = exynos7_pm_notifier,
++};
++
+ void exynos7_pm_init(void)
+ {
+ 	struct device_node *np;
+@@ -1072,4 +1116,5 @@ void exynos7_pm_init(void)
+ 
+ 	/* Deep sleep is the default unless mem_sleep_default= says otherwise. */
+ 	suspend_set_ops(&exynos7_pm_ops);
++	register_pm_notifier(&exynos7_pm_nb);
+ }

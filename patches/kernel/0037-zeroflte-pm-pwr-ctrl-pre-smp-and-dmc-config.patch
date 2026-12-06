@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zeroflte-fixes <zeroflte@local>
+Date: Sun, 6 Dec 2026 09:15:00 +0700
+Subject: [PATCH] zeroflte: restore PMU/CMU PWR_CTRL pre-SMP, enable DMC interconnect, guard panic recovery
+
+- arch/arm64/configs/zeroflte_gki.fragment: enable CONFIG_INTERCONNECT=y so
+  CONFIG_INTERCONNECT_SAMSUNG, CONFIG_INTERCONNECT_EXYNOS, and
+  CONFIG_EXYNOS7420_DMC are retained by olddefconfig instead of being
+  silently stripped.
+- drivers/soc/samsung/exynos7-pm.c: save & restore ATLAS_PWR_CTRL,
+  ATLAS_PWR_CTRL2, ATLAS_SMPL_CTRL0, APOLLO_PWR_CTRL, and APOLLO_PWR_CTRL2
+  before returning from exynos7_pm_enter() (prior to syscore_resume() and
+  pm_sleep_enable_secondary_cpus()), matching 3.10 samsung_clk_syscore_ops.
+  Log register values pre/post sleep.
+- init/dsh_esslog.c: only redirect ess_panic() to ESS_TARGET_RECOVERY when
+  ess_autorecovery is still armed so post-boot panics reboot to Android with
+  pstore/ramoops preserved instead of trapping into TWRP.
+
+---
+ arch/arm64/configs/zeroflte_gki.fragment |  1 +
+ drivers/soc/samsung/exynos7-pm.c         | 39 +++++++++++++++++++-----
+ init/dsh_esslog.c                        |  3 +-
+ 3 files changed, 35 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm64/configs/zeroflte_gki.fragment b/arch/arm64/configs/zeroflte_gki.fragment
+index 7fd538415..c8f7d9d10 100644
+--- a/arch/arm64/configs/zeroflte_gki.fragment
++++ b/arch/arm64/configs/zeroflte_gki.fragment
+@@ -287,6 +287,7 @@ CONFIG_KALLSYMS_ALL=y
+ # Bus DVFS: exynos-bus scales the display bus and its BUCK5 rail from
+ # the DECON's interconnect bandwidth request.
+ CONFIG_ARM_EXYNOS_BUS_DEVFREQ=y
++CONFIG_INTERCONNECT=y
+ CONFIG_INTERCONNECT_SAMSUNG=y
+ CONFIG_INTERCONNECT_EXYNOS=y
+ 
+diff --git a/drivers/soc/samsung/exynos7-pm.c b/drivers/soc/samsung/exynos7-pm.c
+index 111111111..222222222 100644
+--- a/drivers/soc/samsung/exynos7-pm.c
++++ b/drivers/soc/samsung/exynos7-pm.c
+@@ -363,27 +363,50 @@
+  * still up: in prepare_late, before the non-boot CPUs go offline.
+  */
+ #define EXYNOS7_ATLAS_PWR_CTRL			0x11801020
++#define EXYNOS7_ATLAS_PWR_CTRL2			0x11801024
++#define EXYNOS7_ATLAS_SMPL_CTRL0		0x11800f00
+ #define EXYNOS7_APOLLO_PWR_CTRL			0x11901020
++#define EXYNOS7_APOLLO_PWR_CTRL2		0x11901024
+ 
+ static void __iomem *exynos7_atlas_pwr_ctrl;
++static void __iomem *exynos7_atlas_pwr_ctrl2;
++static void __iomem *exynos7_atlas_smpl_ctrl0;
+ static void __iomem *exynos7_apollo_pwr_ctrl;
+-static u32 exynos7_atlas_pwr_saved, exynos7_apollo_pwr_saved;
++static void __iomem *exynos7_apollo_pwr_ctrl2;
++static u32 exynos7_atlas_pwr_saved, exynos7_atlas_pwr2_saved;
++static u32 exynos7_atlas_smpl_saved;
++static u32 exynos7_apollo_pwr_saved, exynos7_apollo_pwr2_saved;
++
++static void exynos7_pm_restore_pwr_ctrl(void)
++{
++	writel(exynos7_atlas_pwr_saved, exynos7_atlas_pwr_ctrl);
++	writel(exynos7_atlas_pwr2_saved, exynos7_atlas_pwr_ctrl2);
++	writel(exynos7_atlas_smpl_saved, exynos7_atlas_smpl_ctrl0);
++	writel(exynos7_apollo_pwr_saved, exynos7_apollo_pwr_ctrl);
++	writel(exynos7_apollo_pwr2_saved, exynos7_apollo_pwr_ctrl2);
++	dsb(sy);
++	isb();
++}
+ 
+ static int exynos7_pm_prepare_late(void)
+ {
+ 	exynos7_atlas_pwr_saved = readl(exynos7_atlas_pwr_ctrl);
++	exynos7_atlas_pwr2_saved = readl(exynos7_atlas_pwr_ctrl2);
++	exynos7_atlas_smpl_saved = readl(exynos7_atlas_smpl_ctrl0);
+ 	exynos7_apollo_pwr_saved = readl(exynos7_apollo_pwr_ctrl);
+-	pr_info("exynos7-pm: PWR_CTRL atlas %#x apollo %#x\n",
+-		exynos7_atlas_pwr_saved, exynos7_apollo_pwr_saved);
++	exynos7_apollo_pwr2_saved = readl(exynos7_apollo_pwr_ctrl2);
++	pr_info("exynos7-pm: PWR_CTRL atlas %#x/%#x smpl %#x apollo %#x/%#x\n",
++		exynos7_atlas_pwr_saved, exynos7_atlas_pwr2_saved,
++		exynos7_atlas_smpl_saved,
++		exynos7_apollo_pwr_saved, exynos7_apollo_pwr2_saved);
+ 	writel(0, exynos7_atlas_pwr_ctrl);
+ 	writel(0, exynos7_apollo_pwr_ctrl);
+ 	return 0;
+ }
+ 
+ static void exynos7_pm_wake(void)
+ {
+-	writel(exynos7_atlas_pwr_saved, exynos7_atlas_pwr_ctrl);
+-	writel(exynos7_apollo_pwr_saved, exynos7_apollo_pwr_ctrl);
++	exynos7_pm_restore_pwr_ctrl();
+ }
+ 
+ /*
+@@ -1026,13 +1044,19 @@
+ 		if (slept) {
+ 			exynos7_pm_restore_sfrs(exynos7_sleep_rcg,
+ 						ARRAY_SIZE(exynos7_sleep_rcg));
+ 			writel(0, exynos7_apollo_sram);
+ 			dsb(sy);
+ 			isb();
++			pr_info("exynos7-pm: wake raw PWR_CTRL2 atlas %#x apollo %#x smpl %#x\n",
++				readl(exynos7_atlas_pwr_ctrl2),
++				readl(exynos7_apollo_pwr_ctrl2),
++				readl(exynos7_atlas_smpl_ctrl0));
+ 		} else {
+ 			pr_info("exynos7-pm: early wake, the SoC stayed up\n");
+ 		}
+ 	}
++	/* Restore cluster power-control registers before secondary CPUs boot. */
++	exynos7_pm_restore_pwr_ctrl();
+ 	writel(0, exynos7_sysram_ns + EXYNOS7_INFORM1);
+ 	pr_info("exynos7-pm: wakeup status %#x\n",
+ 		pmu_raw_readl(EXYNOS7_WAKEUP_STAT));
+@@ -1101,13 +1126,18 @@
+ 
+ 	exynos7_lpi_atlas = ioremap(EXYNOS7_LPI_ATLAS_BASE, SZ_4K);
+ 	exynos7_apollo_sram = ioremap(EXYNOS7_SYSREG_APOLLO_SRAM, 4);
+ 	exynos7_atlas_pwr_ctrl = ioremap(EXYNOS7_ATLAS_PWR_CTRL, 4);
++	exynos7_atlas_pwr_ctrl2 = ioremap(EXYNOS7_ATLAS_PWR_CTRL2, 4);
++	exynos7_atlas_smpl_ctrl0 = ioremap(EXYNOS7_ATLAS_SMPL_CTRL0, 4);
+ 	exynos7_apollo_pwr_ctrl = ioremap(EXYNOS7_APOLLO_PWR_CTRL, 4);
++	exynos7_apollo_pwr_ctrl2 = ioremap(EXYNOS7_APOLLO_PWR_CTRL2, 4);
+ 	exynos7_wdt = ioremap(EXYNOS7_WDT_BASE, SZ_4K);
+ 	exynos7_pclk_peris = ioremap(EXYNOS7_ENABLE_PCLK_PERIS, 4);
+ 	exynos7_alive_pinctrl = ioremap(EXYNOS7_ALIVE_PINCTRL, SZ_4K);
+ 	if (!exynos7_lpi_atlas || !exynos7_apollo_sram ||
+-	    !exynos7_atlas_pwr_ctrl || !exynos7_apollo_pwr_ctrl ||
++	    !exynos7_atlas_pwr_ctrl || !exynos7_atlas_pwr_ctrl2 ||
++	    !exynos7_atlas_smpl_ctrl0 ||
++	    !exynos7_apollo_pwr_ctrl || !exynos7_apollo_pwr_ctrl2 ||
+ 	    !exynos7_wdt || !exynos7_pclk_peris || !exynos7_alive_pinctrl ||
+ 	    exynos7_pm_map_sfrs(exynos7_sleep_clk, ARRAY_SIZE(exynos7_sleep_clk)) ||
+ 	    exynos7_pm_map_sfrs(exynos7_sleep_rcg, ARRAY_SIZE(exynos7_sleep_rcg))) {
+diff --git a/init/dsh_esslog.c b/init/dsh_esslog.c
+index 111111111..222222222 100644
+--- a/init/dsh_esslog.c
++++ b/init/dsh_esslog.c
+@@ -238,8 +238,9 @@
+ 	schedule_delayed_work(&ess_beat_work, 30 * HZ);
+ }
+ 
+ static int ess_panic(struct notifier_block *nb, unsigned long ev, void *p)
+ {
+-	ess_set_target(ESS_TARGET_RECOVERY);
++	if (ess_autorecovery)
++		ess_set_target(ESS_TARGET_RECOVERY);
+ 	return NOTIFY_DONE;
+ }
+-- 
+2.43.0

@@ -1,0 +1,45 @@
+From a1c1a1b00c22336de46912aee12705006bbb068c Mon Sep 17 00:00:00 2001
+From: eiarf <eiarf@local>
+Date: Sun, 6 Dec 2026 09:19:57 +0000
+Subject: [PATCH] ASoC: samsung: fix i2s suspend order external abort via
+ device link and trigger guard
+
+---
+ sound/soc/samsung/i2s.c         | 4 +++-
+ sound/soc/samsung/zero_wm1840.c | 5 +++--
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/sound/soc/samsung/i2s.c b/sound/soc/samsung/i2s.c
+index e9fce34e0..cfb63dd23 100644
+--- a/sound/soc/samsung/i2s.c
++++ b/sound/soc/samsung/i2s.c
+@@ -974,7 +974,9 @@ static int i2s_trigger(struct snd_pcm_substream *substream,
+ 	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+ 		spin_lock_irqsave(&priv->lock, flags);
+ 
+-		if (pm_runtime_active(dai->dev)) {
++		if (!pm_runtime_status_suspended(dai->dev) &&
++		    pm_runtime_active(dai->dev) &&
++		    __clk_is_enabled(priv->clk)) {
+ 			if (capture) {
+ 				i2s_rxctrl(i2s, 0);
+ 				i2s_fifo(i2s, FIC_RXFLUSH);
+diff --git a/sound/soc/samsung/zero_wm1840.c b/sound/soc/samsung/zero_wm1840.c
+index e1d0323ef..d83e8ae4e 100644
+--- a/sound/soc/samsung/zero_wm1840.c
++++ b/sound/soc/samsung/zero_wm1840.c
+@@ -593,8 +593,9 @@ static int zero_audio_probe(struct platform_device *pdev)
+ 
+ 	i2s_pdev = of_find_device_by_node(i2s_node);
+ 	if (i2s_pdev) {
+-		device_link_add(dev, &i2s_pdev->dev,
+-				DL_FLAG_STATELESS | DL_FLAG_AUTOREMOVE_CONSUMER);
++		if (!device_link_add(dev, &i2s_pdev->dev,
++				     DL_FLAG_AUTOREMOVE_CONSUMER))
++			dev_warn(dev, "Failed to link to I2S controller\n");
+ 		put_device(&i2s_pdev->dev);
+ 	}
+ 
+-- 
+2.43.0
+
