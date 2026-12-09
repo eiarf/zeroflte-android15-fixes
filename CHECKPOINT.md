@@ -1,7 +1,7 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
 UPDATED: "2026-12-10 00:34 WIB"
-PHASE: 5   # ROM_DONE 00:06 WIB (0 fixes). User flashed it herself; first boot seen over adb 00:32 WIB. DO_NOT_BREAK not yet verified.
+PHASE: 5   # ROM_DONE 00:06 WIB (0 fixes); user flashed it, first boot seen 00:32 WIB
 ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX zip yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova"
@@ -116,4 +116,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (same as golden: manager is sideloaded).
 
 ## 7. NEXT_STEP
-ROM built 00:06 WIB, published /var/www/html/eiarf/evox17-zeroflte. User flashed EvolutionX-17.0-20261209 herself; it boots. Next (on her order): verify every DO_NOT_BREAK row + romstab + [R27]. Never flash build recovery.img. Rental ends 2026-12-12 21:49 WIB.
+User flashed EvolutionX-17.0-20261209 herself; it boots. Next (on her order): verify every DO_NOT_BREAK row + romstab + [R27]. Never flash build recovery.img. Rental ends 2026-12-12 21:49 WIB.
