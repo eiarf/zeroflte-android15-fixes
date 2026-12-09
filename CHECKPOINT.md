@@ -1,6 +1,6 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-09 22:09 WIB"
+UPDATED: "2026-12-09 22:14 WIB"
 PHASE: 1   # Phase 0 frozen 22:07; repo sync started 22:08 WIB (tmux evox)
 ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX build exists yet."
@@ -23,8 +23,9 @@ CRITICAL_DO_NOT_DO:
   - "No 20-min deep-sleep delay / wakelock workaround [R26]."
   - "Server: max 2 ROM sources, ask admin before risky changes; rental ends 2026-12-12 20:19 IST."
 ```
+USER_ORDER (2026-12-09 22:12): run to a finished ROM zip without asking; fix build errors per guideline; every fix = patch in `patches/` wired in `apply_patches.sh` (or bundle edit) + a line in section 3, synced to all copies. Flash/repartition excluded.
 USER_SCOPE (2026-12-09): EvoX 17 from `eiarf/zeroflte-android15-fixes` `rising-17`, same condition as golden, GApps, SukiSU-Nova kept, ViPER + Dolby removed, no camera/idle regressions.
-BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse `~/workspace/custom_rom/evox17`, server `/serverhive3/eiarf/zeroflte-evox17`. CHECKPOINT.md must be byte-identical in all three (sha256 after every write). Old full checkpoint: `CHECKPOINT_HISTORY.md` (grep only).
+BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse `~/workspace/custom_rom/evox17`, server `/serverhive3/eiarf/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old full checkpoint: `CHECKPOINT_HISTORY.md` (grep only).
 
 ## 1. GOLDEN_ROLLBACK_ANCHORS
 | Anchor_ID | Date | Git_Tag / Commit | Patches | Boot_SHA256 | OTA_SHA256 | Rollback_Cmd / Notes |
@@ -97,7 +98,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - `[P2]` Stock firmware / baseband base matching the vendor blobs is not recorded in the source checkpoint; unknown.
 - `[P2]` Golden known issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps (panfrost fault + vblank timeout just before); not reproducible.
 - `[P3]` 3 overlay `config.xml` carry CRLF since golden (outside [R15] list); left as is.
-- `[P3]` Build server is heavily shared (nproc 4, load ~240, no swap, `ulimit -n` 1024): expect slow builds; lower `-j` on OOM [R18].
+- `[P3]` Build server is heavily shared: expect slow builds; lower `-j` on OOM [R18].
 - `OPEN_WORKAROUND:` none.
 
 ## 5. RULED_OUT_INDEX (carried from golden; full list and proofs in CHECKPOINT_HISTORY.md section 6)
