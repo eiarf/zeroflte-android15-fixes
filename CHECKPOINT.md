@@ -1,7 +1,7 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-09 22:14 WIB"
-PHASE: 1   # Phase 0 frozen 22:07; repo sync started 22:08 WIB (tmux evox)
+UPDATED: "2026-12-09 23:28 WIB"
+PHASE: 5   # Phase 1 PHASE1_DONE 23:21 WIB; full build `m evolution` started 23:27 WIB (tmux evox, ~/phase5_run.sh)
 ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX build exists yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova (unchanged for EvoX)"
@@ -92,7 +92,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P1]` `/system` budget: EvoX + GApps size is UNKNOWN until a build. RisingOS GApps/CORE builds filled exactly 2979.3 MiB. RisingOS slimming of `vendor/rising` (~268.7 MB) and `vendor/addons` has NO EvoX equivalent yet. Measure first [R06], keep 50-60 MiB margin, no user-facing removal without user OK [R17].
 - `[P1]` GApps pico slim on EvoX is UNVERIFIED at runtime: it drops NexusLauncherRelease, SetupWizardPrebuilt/SetupWizardPixelPrebuilt, GoogleDialer, GoogleContacts, LatinIMEGooglePrebuilt, WallpaperPickerGoogleRelease, StorageManagerGoogle and others. From source: `SettingsGoogle`/`SystemUIGoogle` are source-built and `vendor/lineage` keeps `LineageSetupWizard`, `LatinIME`, `ThemePicker`; a working launcher + setup flow is not proven.
-- `[P1]` `local_repos/.../prebuilt/dt.img` in the bundle is 86016 B (sha256 `d282d94d88f4...`), not the golden `dt_261206-1255.img` 88064 B (`edc23e8221cc...`). Cause not established. BUILDER rebuilds kernel with `scripts/build_kernel_linux.sh` (0001..0043) before `m bootimage`.
+- `[P1 RESOLVED 22:37 WIB]` rebuilt kernel dt.img is 88064 B, sha256 `edc23e8221cc...` — byte-identical to golden `dt_261206-1255.img`. The 86016 B bundle prebuilt was stale; the kernel rebuild from source reproduces golden exactly. Image 25206792 B, sha256 `3786756612be...`.
 - `[P2]` `apply_patches.sh` applies with plain `git apply` (idempotent via reverse-check) and does not `git commit` as [R04] words it.
 - `[P2]` Not statically provable before sync: every `PRODUCT_PACKAGES` name resolves in the EvoX tree [R12.4]; `m nothing` is the gate. 4 leftover RisingOS-only `TARGET_*` vars in `lineage_zeroflte.mk` are not read by `vendor_evolution` config; left untouched.
 - `[P2]` Stock firmware / baseband base matching the vendor blobs is not recorded in the source checkpoint; unknown.
@@ -114,4 +114,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** EvoX: N/A (no build).
 
 ## 7. NEXT_STEP
-Phase 1 runs via `~/phase1_run.sh`; status `~/phase1_logs/STATUS`. Update this file in place after every change and re-sync the three copies.
+Phase 1 DONE 23:21 WIB: stages 00-12 OK, zero fixes needed. EvoX boot.img 26269712 B sha256 `c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46` (<28 MiB cap); dt.img = golden. Now: stage 13_full_build (`m evolution`, user, pico GApps) running since 23:27 WIB.
