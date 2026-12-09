@@ -88,9 +88,6 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | `E02` | `local_repos/vendor_lunaris_dolby` | Dolby repo deleted (user order); no other reference existed besides one comment |
 | `E03` | `device_samsung_universal7420-common` | ViPER removed: apk, `libv4a_re_{32,64}.so`, 5 copy lines in `device-common.mk`, `v4a_re`/`v4a_standard_re` in `audio_effects.xml` |
 | `E04` | `device_samsung_zeroflte/lineage_zeroflte.mk` | RisingOS flags replaced by `EVO_BUILD_TYPE := Unofficial`, `WITH_GMS ?= true`, `TARGET_USES_PICO_GAPPS ?= true`; `RISING_*` About-phone vars removed |
-| `E05` | `scripts/` | 5 kept scripts switched to Evolution-X `cnb`, `lunch lineage_zeroflte-cp2a-<variant>`, `m evolution`, default ROM dir `$HOME/evox17`, GMS on by default |
-| `E06` | `scripts/` | removed 9 RisingOS/old-server scripts with hard-coded paths or a password prompt |
-| `E07` | `patches/vendor/rising`, `patches/vendor/addons` | deleted + unwired: those repos do not exist in EvoX |
 | `E08` | `preflight_check.sh`, `BUILD_HANDOFF.md`, `CHECKPOINT.md` | new; old checkpoint moved to `CHECKPOINT_HISTORY.md` |
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
@@ -98,8 +95,6 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P1 I10 FIX UNVERIFIED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`; needs BOOT flash + enrol + unlock after sleep + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
-- `[P3]` 3 overlay `config.xml` carry CRLF since golden; left as is.
-- `[P3]` Shared build server is slow; lower `-j` on OOM [R18].
 - `OPEN_WORKAROUND:` none.
 
 ## 5. RULED_OUT_INDEX (carried from golden; full list and proofs in CHECKPOINT_HISTORY.md section 6)

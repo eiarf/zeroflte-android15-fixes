@@ -107,6 +107,13 @@
 
 ---
 
+## [evox17-rebuild2 | 2026-12-10 05:50] Low-priority notes + E05-E07 bundle rows archived from CHECKPOINT.md
+| `E05` | `scripts/` | 5 kept scripts switched to Evolution-X `cnb`, `lunch lineage_zeroflte-cp2a-<variant>`, `m evolution`, default ROM dir `$HOME/evox17`, GMS on by default |
+| `E06` | `scripts/` | removed 9 RisingOS/old-server scripts with hard-coded paths or a password prompt |
+| `E07` | `patches/vendor/rising`, `patches/vendor/addons` | deleted + unwired: those repos do not exist in EvoX |
+- `[P3]` 3 overlay `config.xml` carry CRLF since golden; left as is.
+- `[P3]` Shared build server is slow; lower `-j` on OOM [R18].
+
 ## [evox17-rebuild2 | 2026-12-10 05:45] Resolved items archived from CHECKPOINT.md
 - `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
 - `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
