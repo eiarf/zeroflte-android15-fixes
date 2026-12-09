@@ -6,8 +6,8 @@ ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX build exists yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova (unchanged for EvoX)"
 SELINUX: "Enforcing (golden). EvoX target: Enforcing; not yet built"
-BUILD_TYPE: "user (same as golden; NOT yet confirmed by user for the first EvoX bring-up)"
-SIGNING: "test-keys (same as golden; not yet confirmed by user)"
+BUILD_TYPE: "user (as golden; user not asked)"
+SIGNING: "test-keys (as golden)"
 PARTITION_LAYOUT: "A-only, Legacy Static (no super), AVB/vbmeta N/A, /data f2fs (ext4 fallback) with no fileencryption flag in fstab, /metadata on CACHE"
 PARTITION_CAPS_BYTES: { system: 3124019200, boot: 29360128, vendor: 0, recovery: 35651584, cache: 209715200 }
 LAST_ARTIFACTS:   # golden RisingOS only; EvoX has none
@@ -25,7 +25,7 @@ CRITICAL_DO_NOT_DO:
 ```
 USER_ORDER (2026-12-09 22:12): run to a finished ROM zip without asking; fix build errors per guideline; every fix = patch in `patches/` wired in `apply_patches.sh` (or bundle edit) + a line in section 3, synced to all copies. Flash/repartition excluded.
 USER_SCOPE (2026-12-09): EvoX 17 from `eiarf/zeroflte-android15-fixes` `rising-17`, same condition as golden, GApps, SukiSU-Nova kept, ViPER + Dolby removed, no camera/idle regressions.
-BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse `~/workspace/custom_rom/evox17`, server `/serverhive3/eiarf/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old full checkpoint: `CHECKPOINT_HISTORY.md` (grep only).
+BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse, server `~/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old full checkpoint: `CHECKPOINT_HISTORY.md` (grep only).
 
 ## 1. GOLDEN_ROLLBACK_ANCHORS
 | Anchor_ID | Date | Git_Tag / Commit | Patches | Boot_SHA256 | OTA_SHA256 | Rollback_Cmd / Notes |
