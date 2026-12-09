@@ -1,8 +1,8 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-10 05:45 WIB"
-PHASE: 5   # rebuild 2 on device (flashed 01:34). Kernel fix 0044 (FP) building 05:40, NOT flashed
-ACTIVE_ROLE: "BUILDER"   # ARCHITECT diagnosed I10 + wrote 0044 (05:25-05:39); BUILDER runs kernel + bootimage only
+UPDATED: "2026-12-10 05:48 WIB"
+PHASE: 5   # rebuild 2 on device (flashed 01:34). Kernel fix 0044 boot.img built 05:45, NOT flashed
+ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). EvoX rebuild 2 boots but is not golden (no romstab/R27)."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0044 + SukiSU-Nova (device runs 0001..0043)"
 SELINUX: "Enforcing (golden and EvoX rebuild 2 on device)"
@@ -16,12 +16,13 @@ LAST_ARTIFACTS:   # golden + first EvoX boot.img/dt.img (from `m bootimage`, 23:
   dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
   evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 (build 1 27b9dbb0… superseded)", bytes: 1639614492, sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/" }
   evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46" }
+  evox_boot_kfix0044: { file: "boot_kfix0044_20261210.img", bytes: 26269712, sha256: "ef54549b75e528e1b39da29b1a8b5fce17e4db4741acf595bd70caff12d0b1f8", note: "UNTESTED, not flashed; laptop build fix + server web" }
   evox_dt_img: { bytes: 88064, note: "sha256 = golden dt_img (byte-identical)" }
 CRITICAL_DO_NOT_DO:
   - "NEVER flash a build-generated recovery image (recovery_261206-0925.img stuck at Samsung logo). Keep TWRP_3.7.0-9-2-fakeman_zeroflte.img sha256=9e809b78c108d19fc5b3ea12768904c761af5af8166f8bdee2c8399dad652591"
   - "NEVER touch EFS, CPEFS, sboot/bootloader, param, persist [R21]. OTA must flash SYSTEM and BOOT only."
   - "NO repartition / PIT flash: user only asked about it (2026-12-09 21:41); not approved, no procedure audited."
-  - "Flash: rebuild 2 order (01:02) is used up. Kernel fix 0044: user said 05:36 fix kernel but DO NOT flash yet (she is fixing another phone). Flash BOOT only on her new order."
+  - "Flash: rebuild 2 order (01:02) is used up. Kernel fix 0044: user said 05:36 fix kernel but DO NOT flash yet. Flash BOOT only on her new order."
   - "Do not re-add ViPER or Dolby (user decision 2026-12-09)."
   - "No 20-min deep-sleep delay / wakelock workaround [R26]."
   - "Server: max 2 ROM sources, ask admin before risky changes; rental ends 2026-12-12 20:19 IST."
@@ -88,7 +89,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | `E03` | `device_samsung_universal7420-common` | ViPER removed: apk, `libv4a_re_{32,64}.so`, 5 copy lines in `device-common.mk`, `v4a_re`/`v4a_standard_re` in `audio_effects.xml` |
 | `E04` | `device_samsung_zeroflte/lineage_zeroflte.mk` | RisingOS flags replaced by `EVO_BUILD_TYPE := Unofficial`, `WITH_GMS ?= true`, `TARGET_USES_PICO_GAPPS ?= true`; `RISING_*` About-phone vars removed |
 | `E05` | `scripts/` | 5 kept scripts switched to Evolution-X `cnb`, `lunch lineage_zeroflte-cp2a-<variant>`, `m evolution`, default ROM dir `$HOME/evox17`, GMS on by default |
-| `E06` | `scripts/` | removed 9 RisingOS/old-server scripts with hard-coded paths or a password prompt (list in `git show`) |
+| `E06` | `scripts/` | removed 9 RisingOS/old-server scripts with hard-coded paths or a password prompt |
 | `E07` | `patches/vendor/rising`, `patches/vendor/addons` | deleted + unwired: those repos do not exist in EvoX |
 | `E08` | `preflight_check.sh`, `BUILD_HANDOFF.md`, `CHECKPOINT.md` | new; old checkpoint moved to `CHECKPOINT_HISTORY.md` |
 
@@ -115,4 +116,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, 2 cameras, /system 771M free on device (image: 74.1 MiB free vs 3124019200 cap), BOOT sha = c2508193…, RECOVERY still TWRP 9e809b78….
 
 ## 7. NEXT_STEP
-Kernel 0044 + `m bootimage` running on server (tmux evox, ~/kfix_run.sh, log 15_kfix.log). When done: verify boot.img size <= cap, dt.img = golden, Module.symvers unchanged [R04], publish + copy to laptop `build fix`. WAIT for her flash order. After flash: FP enrol, unlock after unplugged sleep, [R27] 10-15 cycles, then headset/BT/GNSS/SIM, romstab.
+Kernel 0044 built 05:45 (3:32, 0 errors): boot.img fits cap, dt.img = golden, Module.symvers unchanged so the 152 .ko on /system still match [R04]. WAIT for her flash order (BOOT only, TWRP kept). After flash: FP enrol, unlock after unplugged sleep, [R27] 10-15 cycles, then headset/BT/GNSS/SIM, romstab. Cleanup owed on S6: stop logcat recorder, rm /data/local/tmp/fp_live.txt* fp_all.txt fp.sh (phone was unplugged 05:46).
