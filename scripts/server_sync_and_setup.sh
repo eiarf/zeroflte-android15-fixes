@@ -3,10 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
+ROM_DIR="${1:-${ROM_DIR:-$HOME/evox17}}"
 JOBS="${JOBS:-$(nproc)}"
 INIT_ONLY="${INIT_ONLY:-0}"
-SKIP_GMS="${SKIP_GMS:-1}"
+SKIP_GMS="${SKIP_GMS:-0}"
 
 for cmd in git git-lfs repo python3; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -18,17 +18,17 @@ done
 mkdir -p "$ROM_DIR/.repo/local_manifests"
 
 if [[ ! -f "$ROM_DIR/.repo/manifest.xml" ]]; then
-    echo "=== Initializing RisingOS-Revived seventeen in $ROM_DIR ==="
+    echo "=== Initializing Evolution X cnb (Android 17) in $ROM_DIR ==="
     (
         cd "$ROM_DIR"
-        repo init -u https://github.com/RisingOS-Revived/android.git -b seventeen --git-lfs
+        repo init -u https://github.com/Evolution-X/manifest -b cnb --git-lfs
     )
 else
     echo "=== Existing repo checkout detected in $ROM_DIR ==="
 fi
 
 echo "=== Installing local manifest (.repo/local_manifests/zeroflte.xml) ==="
-cp -f "$BUNDLE_DIR/manifests/zeroflte_rising17.xml" "$ROM_DIR/.repo/local_manifests/zeroflte.xml"
+cp -f "$BUNDLE_DIR/manifests/zeroflte_evox17.xml" "$ROM_DIR/.repo/local_manifests/zeroflte.xml"
 
 if [[ "$INIT_ONLY" != "1" ]]; then
     echo "=== Running repo sync (-j$JOBS) ==="
@@ -78,5 +78,5 @@ echo ""
 echo "=== Setup COMPLETE (Linux 6.6 LTS + SukiSU-Nova + Hardware FIMC-IS ISP)! Next steps ==="
 echo "1. Build Linux 6.6 + SukiSU-Nova + Hardware FIMC-IS ISP kernel:"
 echo "   bash $BUNDLE_DIR/scripts/build_kernel_linux.sh $ROM_DIR"
-echo "2. Compile RisingOS-Revived Android 17 ROM (Vanilla, user, SELinux Enforcing):"
-echo "   WITH_GMS=false BUILD_TYPE=user bash $BUNDLE_DIR/scripts/build_rom.sh $ROM_DIR"
+echo "2. Compile Evolution X Android 17 ROM (GApps pico, SELinux Enforcing):"
+echo "   WITH_GMS=true BUILD_TYPE=user bash $BUNDLE_DIR/scripts/build_rom.sh $ROM_DIR"

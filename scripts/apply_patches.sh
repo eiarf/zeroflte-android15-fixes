@@ -3,9 +3,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
+ROM_DIR="${1:-${ROM_DIR:-$HOME/evox17}}"
 PATCH_ROOT="$BUNDLE_DIR/patches"
-SKIP_GMS="${SKIP_GMS:-1}"
+SKIP_GMS="${SKIP_GMS:-0}"
 
 if [[ ! -d "$ROM_DIR/.repo" && ! -d "$ROM_DIR/build/make" ]]; then
     echo "error: ROM_DIR ($ROM_DIR) does not look like an Android source tree" >&2
@@ -36,8 +36,8 @@ apply_patch() {
     echo "[OK]   Applied: $target_rel/$(basename "$patch_file")"
 }
 
-# For UI patches on heavily RisingOS-customized repos (SystemUI / Launcher3),
-# apply cleanly when context matches and warn instead of aborting if RisingOS diverged.
+# For UI patches on heavily ROM-customized repos (SystemUI / Launcher3),
+# apply cleanly when context matches and warn instead of aborting if the ROM tree diverged.
 apply_optional_patch() {
     local target_rel="$1"
     local patch_file="$2"
@@ -59,11 +59,11 @@ apply_optional_patch() {
         return 0
     fi
 
-    echo "[WARN] Optional patch skipped (RisingOS tree diverged): $target_rel/$(basename "$patch_file")"
+    echo "[WARN] Optional patch skipped (ROM tree diverged): $target_rel/$(basename "$patch_file")"
     return 0
 }
 
-echo "=== Applying platform + Linux 6.18 CP2A patches into $ROM_DIR ==="
+echo "=== Applying platform CP2A patches into $ROM_DIR ==="
 
 # 64 KiB contiguous TLB alignment (pairs with 6.18 exec_folio_order)
 apply_patch "art"                                     "$PATCH_ROOT/art/0001-Align-boot-image-and-oat-files-to-64KiB-for-contiguo.patch"
@@ -115,14 +115,6 @@ if [[ "$SKIP_GMS" != "1" && -d "$ROM_DIR/vendor/gms" ]]; then
     apply_patch "vendor/gms"                          "$PATCH_ROOT/vendor/gms/0001-gms-pico-slim-for-3gb-ram-and-small-system.patch"
 else
     echo "[SKIP] vendor/gms patch skipped (SKIP_GMS=$SKIP_GMS)"
-fi
-
-if [[ -d "$ROM_DIR/vendor/addons" ]]; then
-    apply_patch "vendor/addons"                       "$PATCH_ROOT/vendor/addons/0001-addons-drop-optional-heavy-emoji-fonts-for-small-system.patch"
-fi
-
-if [[ -d "$ROM_DIR/vendor/rising" ]]; then
-    apply_patch "vendor/rising"                       "$PATCH_ROOT/vendor/rising/0001-rising-slim-optional-prebuilts-for-small-system.patch"
 fi
 
 echo "=== All platform patches verified and applied ==="

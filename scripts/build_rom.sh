@@ -3,10 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
+ROM_DIR="${1:-${ROM_DIR:-$HOME/evox17}}"
 BUILD_TYPE="${BUILD_TYPE:-user}"
 JOBS="${JOBS:-$(nproc)}"
-WITH_GMS="${WITH_GMS:-false}"
+WITH_GMS="${WITH_GMS:-true}"
 CLEAN_MODE="${CLEAN_MODE:-none}"   # none | installclean | clean
 MAX_SYSTEM_BYTES=3124019200       # SM-G920F /system partition = 762700 * 4096 (2979.3 MiB)
 
@@ -59,7 +59,7 @@ export WITH_GMS
 cd "$ROM_DIR"
 set +u
 source build/envsetup.sh
-riseup zeroflte "$BUILD_TYPE"
+lunch "lineage_zeroflte-cp2a-$BUILD_TYPE"
 set -u
 
 case "$CLEAN_MODE" in
@@ -69,8 +69,8 @@ case "$CLEAN_MODE" in
     *)            echo "Unknown CLEAN_MODE=$CLEAN_MODE" >&2; exit 1 ;;
 esac
 
-echo "=== Building RisingOS 17 (lineage_zeroflte-$BUILD_TYPE, WITH_GMS=$WITH_GMS, -j$JOBS) ==="
-mka bacon -j"$JOBS"
+echo "=== Building Evolution X 17 (lineage_zeroflte-cp2a-$BUILD_TYPE, WITH_GMS=$WITH_GMS, -j$JOBS) ==="
+m evolution -j"$JOBS"
 
 PROD_OUT="$ROM_DIR/out/target/product/zeroflte"
 SYS_IMG=""
@@ -110,4 +110,4 @@ if [[ -n "$SYS_IMG" ]]; then
 fi
 
 echo "=== Build artifacts in $PROD_OUT ==="
-ls -lh "$PROD_OUT"/RisingOS*.zip "$PROD_OUT"/boot.img "$PROD_OUT"/recovery.img 2>/dev/null || true
+ls -lh "$PROD_OUT"/EvolutionX*.zip "$PROD_OUT"/boot.img "$PROD_OUT"/recovery.img 2>/dev/null || true

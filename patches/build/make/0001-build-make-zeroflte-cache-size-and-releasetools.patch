@@ -47,16 +47,3 @@ index b52289b..696f416 100644
        f.write(data)
  
    common.MakeRecoveryPatch(input_dir, output_sink, recovery_img, boot_img)
-diff --git a/tools/releasetools/non_ab_ota.py b/tools/releasetools/non_ab_ota.py
-index 12f64c2..8ba637c 100644
---- a/tools/releasetools/non_ab_ota.py
-+++ b/tools/releasetools/non_ab_ota.py
-@@ -232,7 +232,7 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
-   androidver = target_info.GetBuildProp("ro.build.version.release")
-   buildday = target_info.GetBuildProp("ro.build.date")
-   securep = target_info.GetBuildProp("ro.build.version.security_patch")
--  device = target_info.GetBuildProp("ro.build.product")
-+  device = target_info.GetBuildProp("ro.product.device")
-   manufacturer = target_info.GetBuildProp("ro.product.manufacturer")
-   script.Print("===============================================");
-   script.Print(" Android version  : %s"%(androidver));

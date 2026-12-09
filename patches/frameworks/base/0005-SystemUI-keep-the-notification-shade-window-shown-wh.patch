@@ -38,23 +38,25 @@ Not measured: memory held by the kept buffers over a day (three
 and bouncer transitions beyond normal use, and other devices.
 
 Signed-off-by: FAROVITUS <farovitus@gmail.com>
+
+[zeroflte-evox17: rebased onto Evolution X cnb (import context and line offsets only)]
 ---
  .../NotificationShadeWindowControllerImpl.java   | 16 ++++++++++++++--
  1 file changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
-index 25f8780..51b5f05 100644
+index 553e93b..8862542 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowControllerImpl.java
-@@ -35,6 +35,7 @@ import android.graphics.Region;
- import android.os.Handler;
+@@ -36,6 +36,7 @@ import android.os.Handler;
  import android.os.IBinder;
+ import android.os.Looper;
  import android.os.RemoteException;
 +import android.os.SystemProperties;
  import android.os.Trace;
+ import android.os.UserHandle;
  import android.provider.Settings;
- import android.util.Log;
-@@ -130,6 +131,8 @@ public class NotificationShadeWindowControllerImpl
+@@ -133,6 +134,8 @@ public class NotificationShadeWindowControllerImpl
      private final Lazy<ShadeInteractor> mShadeInteractorLazy;
      private final Lazy<CommunalSceneInteractor> mCommunalSceneInteractor;
      private ViewGroup mWindowRootView;
@@ -63,7 +65,7 @@ index 25f8780..51b5f05 100644
      private LayoutParams mLp;
      private boolean mHasTopUi;
      private float mScreenBrightnessDoze;
-@@ -586,8 +589,14 @@ public class NotificationShadeWindowControllerImpl
+@@ -610,8 +613,14 @@ public class NotificationShadeWindowControllerImpl
              visible = true;
              mLogger.d("Visibility forced to be true by communal");
          }
@@ -79,7 +81,7 @@ index 25f8780..51b5f05 100644
                  mWindowRootView.setVisibility(View.VISIBLE);
              } else {
                  mWindowRootView.setVisibility(View.INVISIBLE);
-@@ -790,11 +799,14 @@ public class NotificationShadeWindowControllerImpl
+@@ -820,11 +829,14 @@ public class NotificationShadeWindowControllerImpl
      }
  
      private void applyNotTouchable(NotificationShadeWindowState state) {

@@ -2,7 +2,7 @@ From: zeroflte-rising17 <eiarf@users.noreply.github.com>
 Subject: [PATCH] gms: slim pico gapps and use AOSP SetupWizard for 3GB RAM and small system
 
 diff --git a/gms_pico.mk b/gms_pico.mk
-index 78c3986..93dd196 100644
+index 7f7e9ce..3f19d47 100644
 --- a/gms_pico.mk
 +++ b/gms_pico.mk
 @@ -15,6 +15,12 @@
@@ -73,8 +73,8 @@ index 78c3986..93dd196 100644
  
  # system/app
  PRODUCT_PACKAGES += \
-@@ -77,21 +61,10 @@ PRODUCT_PACKAGES += \
-     DocumentsUIGoogle \
+@@ -78,21 +62,10 @@ PRODUCT_PACKAGES += \
+     GooglePackageInstaller \
      TagGoogle
  
 -# system_ext/app

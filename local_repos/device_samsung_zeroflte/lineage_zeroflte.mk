@@ -20,14 +20,11 @@ DEVICE_PATH := device/samsung/zeroflte
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 
-# RisingOS-Revived flags (Vanilla build, no GApps, full dexpreopt for snappy UI)
-RISING_MAINTAINER := eiarf
-WITH_GMS := false
+# Evolution X (cnb, Android 17) flags: GApps build, pico set to fit the 2979 MiB /system
+EVO_BUILD_TYPE := Unofficial
+WITH_GMS ?= true
 ifeq ($(WITH_GMS),true)
 TARGET_USES_PICO_GAPPS ?= true
-RISING_PACKAGE_TYPE ?= CORE
-else
-RISING_PACKAGE_TYPE := VANILLA
 endif
 TARGET_DEFAULT_PIXEL_LAUNCHER := false
 TARGET_PREBUILT_LAWNCHAIR_LAUNCHER := false
@@ -44,20 +41,14 @@ DONT_DEXPREOPT_PREBUILTS := false
 WITH_DEXPREOPT_DEBUG_INFO := false
 
 
-# RisingOS About Phone hardware info
-RISING_RAM := 3GB
-RISING_STORAGE := 32GB / 64GB
-RISING_BATTERY := 2550mAh
-RISING_DISPLAY := 1440x2560
-
 # Inherit from local device
 $(call inherit-product, $(DEVICE_PATH)/device.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
-# Inherit common RisingOS / Lineage phone product
+# Inherit common Evolution X / Lineage phone product
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
-# Product identity (riseup zeroflte maps to lineage_zeroflte)
+# Product identity (lunch lineage_zeroflte-cp2a-<variant>)
 PRODUCT_NAME := lineage_zeroflte
 PRODUCT_DEVICE := zeroflte
 PRODUCT_MODEL := SM-G920F

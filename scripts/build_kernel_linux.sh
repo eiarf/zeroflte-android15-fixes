@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-ROM_DIR="${1:-${ROM_DIR:-$HOME/rising17}}"
+ROM_DIR="${1:-${ROM_DIR:-$HOME/evox17}}"
 if [[ -z "${KERNEL_SRC:-}" ]]; then
     if [[ -d "$ROM_DIR/kernel_src/SM_G92X/.git" ]]; then
         KERNEL_SRC="$ROM_DIR/kernel_src/SM_G92X"

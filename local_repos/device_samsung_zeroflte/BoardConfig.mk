@@ -23,7 +23,7 @@
 # inherit from universal7420-common
 include device/samsung/universal7420-common/BoardConfigCommon.mk
 
-# Save ~450 MiB in /system so ROM + slim Pico GApps + Dolby + kernel fit < 2979 MiB
+# Save ~450 MiB in /system so ROM + slim Pico GApps + kernel fit < 2979 MiB
 WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY := true
 
 DEVICE_PATH := device/samsung/zeroflte

@@ -58,13 +58,6 @@ PRODUCT_PACKAGES += \
 TARGET_EXCLUDES_AUDIOFX := true
 
 PRODUCT_COPY_FILES += \
-	$(COMMON_PATH)/prebuilt/apps/ViPER4Android.apk:$(TARGET_COPY_OUT_SYSTEM)/priv-app/ViPER4Android/ViPER4Android.apk \
-	$(COMMON_PATH)/prebuilt/soundfx/libv4a_re_64.so:$(TARGET_COPY_OUT_SYSTEM)/lib64/soundfx/libv4a_re.so \
-	$(COMMON_PATH)/prebuilt/soundfx/libv4a_re_32.so:$(TARGET_COPY_OUT_SYSTEM)/lib/soundfx/libv4a_re.so \
-	$(COMMON_PATH)/prebuilt/soundfx/libv4a_re_64.so:$(TARGET_COPY_OUT_VENDOR)/lib64/soundfx/libv4a_re.so \
-	$(COMMON_PATH)/prebuilt/soundfx/libv4a_re_32.so:$(TARGET_COPY_OUT_VENDOR)/lib/soundfx/libv4a_re.so
-
-PRODUCT_COPY_FILES += \
 	frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
 	frameworks/av/services/audiopolicy/config/a2dp_in_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_in_audio_policy_configuration_7_0.xml \
 	frameworks/av/services/audiopolicy/config/bluetooth_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_audio_policy_configuration_7_0.xml \

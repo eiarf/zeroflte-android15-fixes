@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pre-flight offline verification suite for zeroflte-rising17 (Linux 6.6 LTS + SukiSU-Nova + HW FIMC-IS ISP)."""
+"""Pre-flight offline verification suite for zeroflte-evox17 (Linux 6.6 LTS + SukiSU-Nova + HW FIMC-IS ISP)."""
 
 import hashlib
 import json
@@ -183,7 +183,7 @@ def check_dtbh_and_image_tools() -> None:
 
 
 def check_manifest_and_66_sync() -> None:
-    mf = (ROOT / "manifests/zeroflte_rising17.xml").read_text(encoding="utf-8")
+    mf = (ROOT / "manifests/zeroflte_evox17.xml").read_text(encoding="utf-8")
     if (
         'path="kernel_src/SM_G92X"' in mf
         and 'name="eiarf/SM_G92X"' in mf
@@ -446,10 +446,10 @@ def check_66_device_tree_and_hals() -> None:
 
 
 def main() -> int:
-    print("=== zeroflte RisingOS 17 (Linux 6.6 LTS + SukiSU-Nova + HW FIMC-IS ISP) Pre-Flight Verification ===\n")
+    print("=== zeroflte Evolution X 17 (Linux 6.6 LTS + SukiSU-Nova + HW FIMC-IS ISP) Pre-Flight Verification ===\n")
     try:
-        ET.parse(ROOT / "manifests/zeroflte_rising17.xml")
-        ok("Manifest XML valid: manifests/zeroflte_rising17.xml")
+        ET.parse(ROOT / "manifests/zeroflte_evox17.xml")
+        ok("Manifest XML valid: manifests/zeroflte_evox17.xml")
     except Exception as exc:
         fail(f"Manifest XML error: {exc}")
     for repo in sorted((ROOT / "local_repos").iterdir()):
