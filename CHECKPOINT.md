@@ -111,7 +111,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | Deep-sleep `Undefined instruction` | stale I-cache only (`0017`) | vmlinux compare showed bit-flip = rail brownout; fixed by `0031` |
 
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
-- **Suite & Verdict:** EvoX: none run. First boot OK (adb 00:32 WIB): boot_completed=1, Enforcing, kernel 6.6.144-4k, user, battery 30.1 C.
+- **Suite & Verdict:** EvoX adb smoke 00:52 WIB: boots, Enforcing; state checks pass; camera photo blank (unconfirmed). See ISSUES_20261210.md.
 - **Deep-Sleep (`[R27]`):** EvoX: not run. Golden: 20/20, 0 PMIC reboot.
 - **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (as golden); bundle apk v3.0.0 adb-installed 00:34 WIB on user order, root not yet checked.
 
