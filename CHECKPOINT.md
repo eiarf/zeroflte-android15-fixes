@@ -116,4 +116,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (as golden); bundle apk v3.0.0 adb-installed 00:34 WIB on user order, root not yet checked.
 
 ## 7. NEXT_STEP
-Rebuild 2 -> verify zip (launcher, size, no ViPER/Dolby, updater SYSTEM+BOOT) -> publish -> download to laptop build fix folder -> TWRP flash -> full logcat/dmesg check; fix + rebuild + reflash again if issues (user 01:14) -> power off phone LAST (01:12); laptop shutdown HELD until then -> DO_NOT_BREAK + romstab + [R27].
+Rebuild 2 -> verify zip -> publish -> download to laptop build fix -> TWRP flash -> full logcat/dmesg check; fix + rebuild + reflash again if issues (user 01:14) -> power off phone LAST (01:12); laptop shutdown HELD until then -> DO_NOT_BREAK + romstab + [R27].
