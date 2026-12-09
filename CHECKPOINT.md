@@ -21,7 +21,7 @@ CRITICAL_DO_NOT_DO:
   - "NEVER flash a build-generated recovery image (recovery_261206-0925.img stuck at Samsung logo). Keep TWRP_3.7.0-9-2-fakeman_zeroflte.img sha256=9e809b78c108d19fc5b3ea12768904c761af5af8166f8bdee2c8399dad652591"
   - "NEVER touch EFS, CPEFS, sboot/bootloader, param, persist [R21]. OTA must flash SYSTEM and BOOT only."
   - "NO repartition / PIT flash: user only asked about it (2026-12-09 21:41); not approved, no procedure audited."
-  - "Flash: user ordered (01:02 WIB) download rebuild 2 to laptop `D:\\Custom Rom's Stuff\\...\\build fix` + flash it via TWRP (SYSTEM+BOOT only). Any other flash needs a new order."
+  - "Flash: user ordered (01:02 WIB) rebuild 2 via TWRP, SYSTEM+BOOT only. Any other flash needs a new order."
   - "Do not re-add ViPER or Dolby (user decision 2026-12-09)."
   - "No 20-min deep-sleep delay / wakelock workaround [R26]."
   - "Server: max 2 ROM sources, ask admin before risky changes; rental ends 2026-12-12 20:19 IST."
