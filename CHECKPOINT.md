@@ -1,7 +1,7 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-10 01:06 WIB"
-PHASE: 5   # rebuild 2 running since 01:04 WIB (tmux evox, ~/rebuild_run.sh, log 14_rebuild.log)
+UPDATED: "2026-12-10 01:45 WIB"
+PHASE: 5   # rebuild 2 built 01:24, flashed by Muse via TWRP 01:34 (user order), boots, logs checked, phone powered off
 ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX zip yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova"
@@ -14,7 +14,7 @@ LAST_ARTIFACTS:   # golden + first EvoX boot.img/dt.img (from `m bootimage`, 23:
   ota_zip: { file: "RisingOS-9-261206-1255-VANILLA-COMMUNITY-zeroflte-ota.zip", bytes: 1484695016, sha256: "c6e803453cec5a26feb507d37c5c5a104c5ad503b22e2abe31d87045b4576174" }
   boot_img: { file: "boot_261206-1255.img", bytes: 26269712, sha256: "72ebba3b894fbeb167e7bc8624c55cc49e960b19daf60e76150ba5d0e3d74224" }
   dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
-  evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", bytes: 1624038482, sha256: "27b9dbb0031a2c83bb1bbb293206fecee6671b11489bd05fc48a5645333f8088", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/", note: "user/test-keys; updater flashes SYSTEM+BOOT only" }
+  evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 (build 1 27b9dbb0… superseded)", bytes: 1639614492, sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/" }
   evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46" }
   evox_dt_img: { bytes: 88064, note: "sha256 = golden dt_img (byte-identical)" }
 CRITICAL_DO_NOT_DO:
@@ -94,7 +94,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
-- `[P0 FIX IN REBUILD 2, UNVERIFIED]` Launcher3 crash loop: `vendor/gms 0001` dropped NexusLauncherRelease while PixelConfigOverlayCommonGMS names it for recents. Fix 01:04: patch regenerated to keep NexusLauncherRelease. Also: face unlock on; postboot te +3 allows. See ISSUES_20261210.md.
+- `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on (SenseProvider registered, enrol untested); postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
 - `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
@@ -113,7 +113,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
 - **Suite & Verdict:** EvoX adb smoke 00:52 WIB: boots, Enforcing; state checks pass; rear+front camera OK (user). ISSUES_20261210.md
 - **Deep-Sleep (`[R27]`):** EvoX: not run. Golden: 20/20, 0 PMIC reboot.
-- **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (as golden); bundle apk v3.0.0 adb-installed 00:34 WIB on user order, root not yet checked.
+- **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, 2 cameras, /system 771M free on device (image: 74.1 MiB free vs 3124019200 cap), BOOT sha = c2508193…, RECOVERY still TWRP 9e809b78….
 
 ## 7. NEXT_STEP
-Rebuild 2 -> verify zip -> publish -> download to laptop build fix -> TWRP flash -> full logcat/dmesg check; fix + rebuild + reflash again if issues (user 01:14) -> power off phone LAST (01:12); laptop shutdown HELD until then -> DO_NOT_BREAK + romstab + [R27].
+Done tonight: rebuild 2 -> verified -> published -> laptop `build fix` (sha OK) -> TWRP flash -> log check OK -> phone powered off. Next (her order): physical checks (face unlock enrol, headset after sleep, BT, GNSS, SIM), DO_NOT_BREAK rows, romstab, [R27]; remaining avc groups need ARCHITECT.
