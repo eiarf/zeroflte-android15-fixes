@@ -1,0 +1,52 @@
+From: Muse (LLM-assisted) <muse@localhost>
+Date: Thu, 10 Dec 2026 05:45:00 +0700
+Subject: [PATCH] fingerprint: vfs7xxx: restore sensor LDO on resume
+
+vfsspi_pm_suspend() powers the sensor off (LDO + OCP) but the 6.6 port
+of vfsspi_pm_resume() dropped the stock "if (!ldo_onoff) power_on" step.
+After the first deep sleep the sensor stays unpowered while the HAL keeps
+/dev/vfsspi open, so every TA sensor init fails (palSpiProtocol.c:1097,
+bauth "FP Sensor is out of order", pre_enroll fail, framework error 8/2).
+
+Remember that suspend cut a live LDO and turn it back on in resume, as
+tw70-stock does. Evidence: logs/evox_20261210_fp (EvoX 17, 2026-12-10).
+
+---
+ drivers/fingerprint/vfs7xxx.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/fingerprint/vfs7xxx.c b/drivers/fingerprint/vfs7xxx.c
+--- a/drivers/fingerprint/vfs7xxx.c
++++ b/drivers/fingerprint/vfs7xxx.c
+@@ -66,6 +66,7 @@
+ 	unsigned int current_spi_speed;
+ 	atomic_t irq_enabled;
+ 	bool ldo_onoff;
++	bool ldo_suspended;	/* LDO was on when pm_suspend cut it */
+ 	spinlock_t irq_lock;
+ 	unsigned int ldocontrol;
+ 	bool ocp_en;
+@@ -976,6 +977,7 @@
+ 
+ 	if (vfsspi_device) {
+ 		vfsspi_disable_debug_timer(vfsspi_device);
++		vfsspi_device->ldo_suspended = vfsspi_device->ldo_onoff;
+ 		vfsspi_ioctl_power_off(vfsspi_device);
+ #ifdef ENABLE_SENSORS_FPRINT_SECURE
+ 		ret = vfsspi_exynos_smc(MC_FC_FP_PM_SUSPEND, 0, 0, 0);
+@@ -997,6 +999,15 @@
+ 		ret = vfsspi_exynos_smc(MC_FC_FP_PM_RESUME, 0, 0, 0);
+ 		pr_info("%s: resume smc ret=%d\n", __func__, ret);
+ #endif
++		/*
++		 * pm_suspend cuts the sensor LDO. The stock driver turns it
++		 * back on here; without that the TrustZone app finds a dead
++		 * sensor after the first deep sleep ("FP Sensor is out of order").
++		 */
++		if (vfsspi_device->ldo_suspended) {
++			vfsspi_device->ldo_suspended = false;
++			vfsspi_ioctl_power_on(vfsspi_device);
++		}
+ 		vfsspi_enable_debug_timer(vfsspi_device);
+ 	}
+ 	return 0;

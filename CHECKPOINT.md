@@ -1,11 +1,11 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-10 01:45 WIB"
-PHASE: 5   # rebuild 2 built 01:24, flashed by Muse via TWRP 01:34 (user order), boots, logs checked, phone powered off
-ACTIVE_ROLE: "BUILDER"
-CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX zip yet."
-KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova"
-SELINUX: "Enforcing (golden). EvoX target: Enforcing; not yet built"
+UPDATED: "2026-12-10 05:45 WIB"
+PHASE: 5   # rebuild 2 on device (flashed 01:34). Kernel fix 0044 (FP) building 05:40, NOT flashed
+ACTIVE_ROLE: "BUILDER"   # ARCHITECT diagnosed I10 + wrote 0044 (05:25-05:39); BUILDER runs kernel + bootimage only
+CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). EvoX rebuild 2 boots but is not golden (no romstab/R27)."
+KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0044 + SukiSU-Nova (device runs 0001..0043)"
+SELINUX: "Enforcing (golden and EvoX rebuild 2 on device)"
 BUILD_TYPE: "user (as golden; user not asked)"
 SIGNING: "test-keys (as golden)"
 PARTITION_LAYOUT: "A-only, Legacy Static (no super), AVB/vbmeta N/A, /data f2fs (ext4 fallback) with no fileencryption flag in fstab, /metadata on CACHE"
@@ -21,7 +21,7 @@ CRITICAL_DO_NOT_DO:
   - "NEVER flash a build-generated recovery image (recovery_261206-0925.img stuck at Samsung logo). Keep TWRP_3.7.0-9-2-fakeman_zeroflte.img sha256=9e809b78c108d19fc5b3ea12768904c761af5af8166f8bdee2c8399dad652591"
   - "NEVER touch EFS, CPEFS, sboot/bootloader, param, persist [R21]. OTA must flash SYSTEM and BOOT only."
   - "NO repartition / PIT flash: user only asked about it (2026-12-09 21:41); not approved, no procedure audited."
-  - "Flash: user ordered (01:02 WIB) rebuild 2 via TWRP, SYSTEM+BOOT only. Any other flash needs a new order."
+  - "Flash: rebuild 2 order (01:02) is used up. Kernel fix 0044: user said 05:36 fix kernel but DO NOT flash yet (she is fixing another phone). Flash BOOT only on her new order."
   - "Do not re-add ViPER or Dolby (user decision 2026-12-09)."
   - "No 20-min deep-sleep delay / wakelock workaround [R26]."
   - "Server: max 2 ROM sources, ask admin before risky changes; rental ends 2026-12-12 20:19 IST."
@@ -46,7 +46,7 @@ BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-ze
 | UX / SetupWizard / Fonts / Root | CHANGES on EvoX | SukiSU-Nova (kernel `0001`, `local_repos/sukisu_nova_kernel`, `SukiSU.apk`); EvoX GApps pico slim replaces Vanilla setup | golden: SukiSU v4.1.0, 204 fonts. EvoX: unknown |
 
 ## 3. ACTIVE_PATCH_INDEX
-Kernel `patches/kernel/` (43 files, byte-identical to golden, applied by `scripts/build_kernel_linux.sh`):
+Kernel `patches/kernel/` (44 files; 0001..0043 byte-identical to golden; applied by `scripts/build_kernel_linux.sh`):
 | ID | Scope | 1-Line_Purpose |
 | :--- | :--- | :--- |
 | `0001` | root | SukiSU-Nova config |
@@ -58,7 +58,7 @@ Kernel `patches/kernel/` (43 files, byte-identical to golden, applied by `script
 | `0007,0012,0028` | perf/debug | cmdline/LTO/zram; `slub_debug=FZP,kmalloc-16`; schedutil + TEO |
 | `0008,0019,0038..0040` | thermal | trips, panfrost devfreq, TMU triminfo, ASV + hysteresis |
 | `0009,0025,0036` | GPU | panfrost shrinker guard; GPU min voltage; L1/L2 flush |
-| `0011` | FP | vfs7xxx secure TZ driver |
+| `0011`, `0044` | FP | vfs7xxx secure TZ driver; **0044 (EvoX, 2026-12-10)** restore sensor LDO in pm_resume (as tw70-stock) |
 | `0013,0031,0034,0037,0042` | PM | regulator leaks; opp-suspend + ASV0 rails; PMU/s2mps15; pwr-ctrl; pm_wrsti |
 | `0014,0035` | MFC | v9 clocks/NV12; CMA + frame error recovery |
 | `0015,0017,0023,0033` | Wi-Fi | brcmfmac D0/D3 handling, suspend_late, wedged MB |
@@ -93,11 +93,9 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | `E08` | `preflight_check.sh`, `BUILD_HANDOFF.md`, `CHECKPOINT.md` | new; old checkpoint moved to `CHECKPOINT_HISTORY.md` |
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
-- `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
-- `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on (SenseProvider registered, enrol untested); postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
+- `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on; postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
-- `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
-- `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
+- `[P1 I10 FIX UNVERIFIED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`; needs BOOT flash + enrol + unlock after sleep + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
 - `[P3]` 3 overlay `config.xml` carry CRLF since golden; left as is.
 - `[P3]` Shared build server is slow; lower `-j` on OOM [R18].
@@ -108,6 +106,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | :--- | :--- | :--- |
 | Rear camera missing on cold boot | bug in camera app / lens-facing metadata | `s5c73c2 10-003d` I2C `-ENXIO`; fixed by kernel `0005` |
 | BT dead after deep sleep | missing firmware / rfkill / HAL fault | `rmmod`+`modprobe hci_uart` revives; `gpf4-1` dropped in sleep; fixed by `0026` |
+| FP enrol error 8/2 | missing `/data/biometrics/fp/User_0`; gatekeeper `/efs/TEE` avc | sensor answers after HAL restart with neither changed; dmesg `ocp off` at suspend, no `on` at resume |
 | Deep-sleep `Undefined instruction` | stale I-cache only (`0017`) | vmlinux compare showed bit-flip = rail brownout; fixed by `0031` |
 
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
@@ -116,4 +115,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, 2 cameras, /system 771M free on device (image: 74.1 MiB free vs 3124019200 cap), BOOT sha = c2508193…, RECOVERY still TWRP 9e809b78….
 
 ## 7. NEXT_STEP
-Done tonight: rebuild 2 -> verified -> published -> laptop `build fix` (sha OK) -> TWRP flash -> log check OK -> phone powered off. Next (her order): physical checks (face unlock enrol, headset after sleep, BT, GNSS, SIM), DO_NOT_BREAK rows, romstab, [R27]; remaining avc groups need ARCHITECT.
+Kernel 0044 + `m bootimage` running on server (tmux evox, ~/kfix_run.sh, log 15_kfix.log). When done: verify boot.img size <= cap, dt.img = golden, Module.symvers unchanged [R04], publish + copy to laptop `build fix`. WAIT for her flash order. After flash: FP enrol, unlock after unplugged sleep, [R27] 10-15 cycles, then headset/BT/GNSS/SIM, romstab.

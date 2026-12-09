@@ -107,6 +107,11 @@
 
 ---
 
+## [evox17-rebuild2 | 2026-12-10 05:45] Resolved items archived from CHECKPOINT.md
+- `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
+- `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
+- `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
+
 ## 1. Do Not Break List (Fitur Terverifikasi Bekerja)
 - [x] **Display & Touch:** `1440x2560 @ 60Hz` (`577.0 dpi`), `s6_kms_hwcomposer` + `minigbm`, `android.hardware.graphics.composer@2.1-service`, blur nonaktif (`TARGET_ENABLE_BLUR := false`) demi kelancaran 60fps
 - [x] **Audio Speaker & 3.5mm Jack:** `0 [zerowm1840]: zero-wm1840` (`48000 Hz` `PCM_16_BIT`, jack clamp mode `0x4` via `0004`, Dolby Effect ID 11)
