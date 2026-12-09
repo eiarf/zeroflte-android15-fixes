@@ -30,6 +30,10 @@ dontaudit init_postboot_sh sysfs_block:file create;
 allow init_postboot_sh sysfs_devices_system_cpu:file rw_file_perms;
 allow init_postboot_sh sysfs_devfreq_dir:dir r_dir_perms;
 allow init_postboot_sh sysfs_devfreq:file rw_file_perms;
+# EvoX first boot 2026-12-10: [ -f ] probes and writes below were denied (values already set by init rc)
+allow init_postboot_sh sysfs_devfreq:dir search;
+allow init_postboot_sh proc_sched:file getattr;
+allow init_postboot_sh proc_watermark_boost_factor:file rw_file_perms;
 allow init_postboot_sh sysfs_zram:dir r_dir_perms;
 allow init_postboot_sh sysfs_zram:file rw_file_perms;
 allow init_postboot_sh sysfs_stmfts:dir r_dir_perms;
