@@ -1,7 +1,7 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-10 00:12 WIB"
-PHASE: 5   # ROM_DONE 2026-12-10 00:06 WIB (`m evolution` 39 min, 0 errors, 0 fixes). NOT flashed, NOT device-tested.
+UPDATED: "2026-12-10 00:34 WIB"
+PHASE: 5   # ROM_DONE 00:06 WIB (0 fixes). User flashed it herself; first boot seen over adb 00:32 WIB. DO_NOT_BREAK not yet verified.
 ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX zip yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova"
@@ -97,7 +97,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - `[P1]` GApps pico slim on EvoX is UNVERIFIED at runtime: it drops NexusLauncherRelease, SetupWizard prebuilts, GoogleDialer, GoogleContacts, LatinIMEGooglePrebuilt, WallpaperPickerGoogleRelease, StorageManagerGoogle and others. From source: `SettingsGoogle`/`SystemUIGoogle` are source-built and `vendor/lineage` keeps `LineageSetupWizard`, `LatinIME`, `ThemePicker`; a working launcher + setup flow is not proven.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
-- `[P2]` Stock firmware/baseband base matching vendor blobs: unknown, not recorded.
+- `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
 - `[P3]` 3 overlay `config.xml` carry CRLF since golden; left as is.
 - `[P3]` Shared build server is slow; lower `-j` on OOM [R18].
@@ -111,9 +111,9 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | Deep-sleep `Undefined instruction` | stale I-cache only (`0017`) | vmlinux compare showed bit-flip = rail brownout; fixed by `0031` |
 
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
-- **Suite & Verdict:** EvoX: none run yet.
+- **Suite & Verdict:** EvoX: none run. First boot OK (adb 00:32 WIB): boot_completed=1, Enforcing, kernel 6.6.144-4k, user, battery 30.1 C.
 - **Deep-Sleep (`[R27]`):** EvoX: not run. Golden: 20/20, 0 PMIC reboot.
 - **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (same as golden: manager is sideloaded).
 
 ## 7. NEXT_STEP
-ROM built 2026-12-10 00:06 WIB, published to /var/www/html/eiarf/evox17-zeroflte (zip, boot.img, dt.img, SHA256SUMS.txt). Next needs USER order: flash via TWRP (keep TWRP, never flash build recovery.img), then first-boot verification of every DO_NOT_BREAK row + romstab + [R27]. Server rental ends 2026-12-12 21:49 WIB.
+ROM built 00:06 WIB, published /var/www/html/eiarf/evox17-zeroflte. User flashed EvolutionX-17.0-20261209 herself; it boots. Next (on her order): verify every DO_NOT_BREAK row + romstab + [R27]. Never flash build recovery.img. Rental ends 2026-12-12 21:49 WIB.
