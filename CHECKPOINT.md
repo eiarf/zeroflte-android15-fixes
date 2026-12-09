@@ -94,7 +94,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
-- `[P0 FIX IN REBUILD 2, UNVERIFIED]` Launcher3 crash loop: `vendor/gms 0001` dropped NexusLauncherRelease while PixelConfigOverlayCommonGMS names it for recents. Fix 01:04: patch regenerated to keep NexusLauncherRelease. Also (user 01:00): face unlock on; `init_postboot_sh.te` +3 allows. Blur off, no Dolby. See ISSUES_20261210.md.
+- `[P0 FIX IN REBUILD 2, UNVERIFIED]` Launcher3 crash loop: `vendor/gms 0001` dropped NexusLauncherRelease while PixelConfigOverlayCommonGMS names it for recents. Fix 01:04: patch regenerated to keep NexusLauncherRelease. Also: face unlock on; postboot te +3 allows. See ISSUES_20261210.md.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
 - `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
@@ -116,4 +116,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** EvoX: static artifact check only (ViPER/Dolby absent, KernelSU strings in Image, gmssystem APEX + Phonesky + GSF + Launcher3QuickStep + LineageSetupWizard present). `SukiSU.apk` is NOT in /system (as golden); bundle apk v3.0.0 adb-installed 00:34 WIB on user order, root not yet checked.
 
 ## 7. NEXT_STEP
-Rebuild 2 -> verify zip (launcher, size, no ViPER/Dolby, updater SYSTEM+BOOT) -> publish -> download to laptop build fix folder -> TWRP flash -> boot check -> power off phone (user 01:12) -> DO_NOT_BREAK + romstab + [R27].
+Rebuild 2 -> verify zip (launcher, size, no ViPER/Dolby, updater SYSTEM+BOOT) -> publish -> download to laptop build fix folder -> TWRP flash -> full logcat/dmesg check; fix + rebuild + reflash again if issues (user 01:14) -> power off phone LAST (01:12); laptop shutdown HELD until then -> DO_NOT_BREAK + romstab + [R27].
