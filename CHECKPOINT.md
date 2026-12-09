@@ -1,8 +1,8 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-09 22:02 WIB"
-PHASE: 0   # frozen; BUILD_HANDOFF.md HANDOFF_STATUS: READY (Phase 1 scope)
-ACTIVE_ROLE: "ARCHITECT"
+UPDATED: "2026-12-09 22:09 WIB"
+PHASE: 1   # Phase 0 frozen 22:07; repo sync started 22:08 WIB (tmux evox)
+ACTIVE_ROLE: "BUILDER"
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). No EvoX build exists yet."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0043 + SukiSU-Nova (unchanged for EvoX)"
 SELINUX: "Enforcing (golden). EvoX target: Enforcing; not yet built"
@@ -113,4 +113,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** EvoX: N/A (no build).
 
 ## 7. NEXT_STEP
-See `BUILD_HANDOFF.md`. Update this file in place after every change and re-sync the three copies.
+Phase 1 runs via `~/phase1_run.sh`; status `~/phase1_logs/STATUS`. Update this file in place after every change and re-sync the three copies.
