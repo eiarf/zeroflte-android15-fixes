@@ -94,7 +94,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P1 RESOLVED 00:10 WIB]` `/system` fits: ext4 762700 blocks, 21093 free = 82.4 MiB free (dumpe2fs on unsparsed system.img). No extra slimming, no repartition. Thin: any added package needs a re-measure [R06].
-- `[P0 OPEN 00:45 WIB]` Launcher3 crash-loops on EvoX (8/8 FATAL, logcat): SecurityException MANAGE_ACTIVITY_TASKS+READ_FRAME_BUFFER in LauncherRecentsView. Cause: `vendor/gms 0001` drops NexusLauncherRelease but `vendor/pixel-style` PixelConfigOverlayCommonGMS (immutable, prio 75) still sets `config_recentsComponentName`/`config_secondaryHomePackage` to nexuslauncher. NOT fixed; needs rebuild. Other pico drops (SetupWizard, Dialer, LatinIMEGoogle, WallpaperPickerGoogle, StorageManagerGoogle) still unverified.
+- `[P0 OPEN 00:45 WIB]` Launcher3 crash-loops on EvoX (8/8 FATAL): SecurityException MANAGE_ACTIVITY_TASKS+READ_FRAME_BUFFER in LauncherRecentsView. Cause: `vendor/gms 0001` drops NexusLauncherRelease but `vendor/pixel-style` PixelConfigOverlayCommonGMS (immutable) still sets `config_recentsComponentName` to nexuslauncher. NOT fixed; needs rebuild. Other pico drops unverified.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P2 RESOLVED 23:21 WIB]` `m nothing` passed: all PRODUCT_PACKAGES resolve [R12.4]. 4 leftover RisingOS-only `TARGET_*` vars unread by `vendor_evolution`; left untouched.
 - `[P2 RESOLVED 00:32 WIB]` test device 06157df6085a9c3c: bootloader G920IDVU4FRD1, baseband G920IDVU4FRCA (adb getprop).
