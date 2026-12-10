@@ -88,7 +88,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | `R2` | gms 0001, `lineage_zeroflte.mk`, `init_postboot_sh.te` | rebuild 2: Pixel Launcher kept, face unlock on, 3 postboot allows |
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
-- `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on; postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
+- `[P0 FIXED 01:40]` Launcher3 crash loop (detail in CHECKPOINT_HISTORY.md). Other open items: ISSUES_20261210.md.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`, on device since 05:51: enrolled, unlocks after unplugged sleep (user). Owed: dmesg proof [R10] + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.

@@ -107,6 +107,9 @@
 
 ---
 
+## [evox17 | 2026-12-11 01:12] archived from CHECKPOINT.md section 4
+- `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on; postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
+
 ## [evox17 | 2026-12-10 16:06] E01-E04 bundle rows archived from CHECKPOINT.md
 | `E01` | `manifests/zeroflte_evox17.xml` | renamed from `zeroflte_rising17.xml`; `packages/resources/apps` override removed (EvoX cnb tracks crDroid 16.0); 13 projects ls-remote OK |
 | `E02` | `local_repos/vendor_lunaris_dolby` | Dolby repo deleted (user order); no other reference existed besides one comment |
