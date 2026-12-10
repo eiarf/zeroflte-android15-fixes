@@ -107,6 +107,10 @@
 
 ---
 
+## [evox17 | 2026-12-11 02:00] archived from CHECKPOINT.md (R2 row, P0 launcher line)
+| `R2` | gms 0001, `lineage_zeroflte.mk`, `init_postboot_sh.te` | rebuild 2: Pixel Launcher kept, face unlock on, 3 postboot allows |
+- `[P0 FIXED 01:40]` Launcher3 crash loop (detail in CHECKPOINT_HISTORY.md). Other open items: ISSUES_20261210.md.
+
 ## [evox17 | 2026-12-11 01:12] archived from CHECKPOINT.md section 4
 - `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on; postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
 
