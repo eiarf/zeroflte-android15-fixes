@@ -1,6 +1,6 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-10 05:54 WIB"
+UPDATED: "2026-12-10 13:56 WIB"
 PHASE: 5   # rebuild 2 on device (flashed 01:34). Kernel fix 0044 boot.img built 05:45, flashed to BOOT 05:51 (user order "flash")
 ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). EvoX rebuild 2 boots but is not golden (no romstab/R27)."
@@ -93,7 +93,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P0 FIXED+VERIFIED 01:40]` Launcher3 crash loop (gms 0001 now keeps NexusLauncherRelease). After reflash: home = nexuslauncher, 0 FATAL, 0 tombstone. Rebuild 2 also: face unlock on; postboot te +3 allows (those 3 denials gone). Open: see ISSUES_20261210.md.
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
-- `[P1 I10 FIX UNVERIFIED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`; needs BOOT flash + enrol + unlock after sleep + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
+- `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`; needs BOOT flash + enrol + unlock after sleep + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
 - `OPEN_WORKAROUND:` none.
 
@@ -111,4 +111,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, 2 cameras, /system 771M free on device (image: 74.1 MiB free vs 3124019200 cap), BOOT sha = c2508193…, RECOVERY still TWRP 9e809b78….
 
 ## 7. NEXT_STEP
-Kernel 0044 flashed 05:51 (BOOT only), boots Enforcing, 48 modules loaded, 0 crash, FP sensor powers on at boot, 1 print enrolled + 2 accepts (before any sleep). NOT yet proven: FP after deep sleep (suspend success was 0 at check). User 05:53: "will test again later". Then: dmesg must show regulator off at suspend + on at resume, no palSpiProtocol.c:1097; [R27] 10-15 cycles; headset/BT/GNSS/SIM, romstab. I10 stays UNVERIFIED until then. Flash order is used up.
+Kernel 0044 on device since 05:51. User confirmed 13:54 WIB: fingerprint still unlocks after unplugged sleep ("udh, aman"). I10 = user-verified; log proof still owed [R10]: next time the S6 is on USB read dmesg for regulator off at suspend + on at resume, no palSpiProtocol.c:1097, suspend_stats. Then [R27] 10-15 cycles, headset/BT/GNSS/SIM, romstab. No flash order open.
