@@ -1,6 +1,6 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-11 01:10 WIB"
+UPDATED: "2026-12-11 01:18 WIB"
 PHASE: 5   # ON DEVICE: rebuild 2 SYSTEM (flashed 01:34) + kernel-fix 0044 BOOT (flashed 05:51). Paused by user 16:03 ("gini dulu aja")
 ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). EvoX rebuild 2 + boot 0044 is the current device state, not golden (no romstab/R27)."
@@ -92,7 +92,7 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
 - `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`, on device since 05:51: enrolled, unlocks after unplugged sleep (user). Owed: dmesg proof [R10] + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
-- `[P2 I11 OPEN]` Pixel Launcher settings crash (4x, 12-11 00:38-00:53): NPE in MySettingsFragment.initPreference, OSEInfo.getOverlayPackage() null because Google app (googlequicksearchbox) is not installed (slim GApps). No fix applied.
+- `[P2 I11 WORKAROUND, user-reported 12-11 01:16]` Pixel Launcher settings crashed (NPE, Google app absent in slim GApps). She installed the Google app herself and reports settings open. No log proof (S6 off USB). Not in the zip: returns after a data wipe until Google app is reinstalled.
 - `OPEN_WORKAROUND:` none.
 
 ## 5. RULED_OUT_INDEX (carried from golden; full list and proofs in CHECKPOINT_HISTORY.md section 6)
