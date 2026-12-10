@@ -107,6 +107,12 @@
 
 ---
 
+## [evox17 | 2026-12-10 16:06] E01-E04 bundle rows archived from CHECKPOINT.md
+| `E01` | `manifests/zeroflte_evox17.xml` | renamed from `zeroflte_rising17.xml`; `packages/resources/apps` override removed (EvoX cnb tracks crDroid 16.0); 13 projects ls-remote OK |
+| `E02` | `local_repos/vendor_lunaris_dolby` | Dolby repo deleted (user order); no other reference existed besides one comment |
+| `E03` | `device_samsung_universal7420-common` | ViPER removed: apk, `libv4a_re_{32,64}.so`, 5 copy lines in `device-common.mk`, `v4a_re`/`v4a_standard_re` in `audio_effects.xml` |
+| `E04` | `device_samsung_zeroflte/lineage_zeroflte.mk` | RisingOS flags replaced by `EVO_BUILD_TYPE := Unofficial`, `WITH_GMS ?= true`, `TARGET_USES_PICO_GAPPS ?= true`; `RISING_*` About-phone vars removed |
+
 ## [evox17-rebuild2 | 2026-12-10 05:50] Low-priority notes + E05-E07 bundle rows archived from CHECKPOINT.md
 | `E05` | `scripts/` | 5 kept scripts switched to Evolution-X `cnb`, `lunch lineage_zeroflte-cp2a-<variant>`, `m evolution`, default ROM dir `$HOME/evox17`, GMS on by default |
 | `E06` | `scripts/` | removed 9 RisingOS/old-server scripts with hard-coded paths or a password prompt |
