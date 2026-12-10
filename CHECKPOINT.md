@@ -15,7 +15,7 @@ LAST_ARTIFACTS:   # hashes re-verified on laptop + server 16:05 WIB
   boot_img: { file: "boot_261206-1255.img", bytes: 26269712, sha256: "72ebba3b894fbeb167e7bc8624c55cc49e960b19daf60e76150ba5d0e3d74224" }
   dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
   evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 (build 1 27b9dbb0… superseded)", bytes: 1639614492, sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/" }
-  evox_ota_zip_r3: { file: "EvolutionX-17.0-20261210-zeroflte-12.5-Unofficial.zip", note: "rebuild 3 = rebuild 2 content + boot 0044 (ef54549b…); NOT flashed, untested on device", bytes: 1639614604, sha256: "e912d8382df3b30db6d4d99611011b06c3deaa4bfe4a89265e2519cb6eee9927" }
+  evox_ota_zip_r3: { file: "EvolutionX-17.0-20261210-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 content + boot 0044; NOT flashed", bytes: 1639614604, sha256: "e912d8382df3b30db6d4d99611011b06c3deaa4bfe4a89265e2519cb6eee9927" }
   evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46", note: "boot INSIDE the zip = WITHOUT 0044. Reflashing the zip brings the FP bug back: flash boot_kfix0044 after it, or rebuild the zip." }
   evox_boot_kfix0044: { file: "boot_kfix0044_20261210.img", bytes: 26269712, sha256: "ef54549b75e528e1b39da29b1a8b5fce17e4db4741acf595bd70caff12d0b1f8", note: "ON DEVICE since 05:51 (dd to BOOT from TWRP, readback hash OK, TWRP intact)" }
   evox_dt_img: { bytes: 88064, note: "sha256 = golden dt_img (byte-identical)" }
@@ -86,13 +86,13 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | ID | Repo / Scope | 1-Line_Purpose |
 | :--- | :--- | :--- |
 | `E01..E08` | bundle | manifest renamed for EvoX, Dolby + ViPER removed, product flags, scripts, preflight/handoff (rows in CHECKPOINT_HISTORY.md) |
-| `R3` | none | rebuild 3 12-11 01:53: repackage with 0044 boot; R2 changes (launcher kept, face on, 3 postboot allows) carried. No Google app (I11). |
+| `R3` | none | rebuild 3 12-11 01:53: repackage with 0044 boot, R2 changes carried, no Google app (I11) |
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
 - `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
-- `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp; HAL restart (reopen -> LDO on) revives sensor. Fix = kernel `0044`, on device since 05:51: enrolled, unlocks after unplugged sleep (user). Owed: dmesg proof [R10] + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
+- `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp. Fix = kernel `0044`, on device since 05:51: enrolled, unlocks after unplugged sleep (user). Owed: dmesg proof [R10] + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
-- `[P2 I11 WORKAROUND, user-reported 12-11 01:16]` Pixel Launcher settings crash (NPE, Google app absent). Her Play Store install fixes it (no log proof); returns after data wipe. In-build fix NOT done: full Velvet 351 MiB, oldest OpenGApps arm64 (10.81) 84 MiB vs 74 MiB free; cap raise not approved. Detail: ISSUES I11.
+- `[P2 I11 WORKAROUND, user-reported 12-11 01:16]` Pixel Launcher settings NPE without Google app; her Play Store install fixes it (no log proof), returns after data wipe. In-build fix not done: Velvet 351 MiB / oldest OpenGApps arm64 84 MiB > 74 MiB free; cap raise not approved. See ISSUES I11.
 - `OPEN_WORKAROUND:` none.
 
 ## 5. RULED_OUT_INDEX (carried from golden; full list and proofs in CHECKPOINT_HISTORY.md section 6)
@@ -109,4 +109,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, 2 cameras, /system 771M free on device (image: 74.1 MiB free vs 3124019200 cap), RECOVERY = TWRP 9e809b78…. Since 05:51 BOOT sha = ef54549b… (readback), boot OK, 48 modules, 0 FATAL.
 
 ## 7. NEXT_STEP
-Rebuild 3 built 12-11 01:53 on her order (01:21), not flashed; flash needs her order. I11 decision open. PAUSED by user 2026-12-10 16:03 WIB. Nothing running: server idle (no tmux), no flash order open, S6 not on USB. When resumed: (1) S6 on USB -> read dmesg for regulator off at suspend + on at resume, no palSpiProtocol.c:1097, suspend_stats [R10]; (2) [R27] 10-15 cycles; (3) headset after sleep, BT, GNSS, SIM, romstab; (4) decide: rebuild zip so it carries boot 0044. Server rental + download links end 2026-12-12 21:49 WIB.
+Rebuild 3 (zip with boot 0044) built 12-11 01:53 on her 01:21 order, NOT flashed; any flash needs her order. I11 decision open. S6 otherwise paused since 12-10 16:03, not on USB. When resumed: (1) dmesg proof of 0044 (regulator on at resume, no palSpiProtocol.c:1097, suspend_stats) [R10]; (2) [R27] 10-15 cycles; (3) headset after sleep, BT, GNSS, SIM, romstab. Server rental + links end 2026-12-12 21:49 WIB.
