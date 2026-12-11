@@ -30,12 +30,12 @@ CRITICAL_DO_NOT_DO:
 ```
 USER_ORDER (2026-12-09 22:12): run to a finished ROM zip without asking; fix build errors per guideline; every fix = patch in `patches/` wired in `apply_patches.sh` (or bundle edit) + a line in section 3, synced to all copies. Flash/repartition excluded.
 USER_SCOPE (2026-12-09): EvoX 17 from `eiarf/zeroflte-android15-fixes` `rising-17`, same condition as golden, GApps, SukiSU-Nova kept, ViPER + Dolby removed, no camera/idle regressions.
-BUNDLE: git branch `evox-17` (base commit 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse, server `~/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old: `CHECKPOINT_HISTORY.md` (grep only).
+BUNDLE: git branch `evox-17` (base 8419a93; on GitHub since 12-11; history rewritten 12-11 20:15 to drop scripts/server_control.py, old base was 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse, server `~/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old: `CHECKPOINT_HISTORY.md` (grep only).
 
 ## 1. GOLDEN_ROLLBACK_ANCHORS
 | Anchor_ID | Date | Git_Tag / Commit | Patches | Boot_SHA256 | OTA_SHA256 | Rollback_Cmd / Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `v19-codec-sleep-fix-0043` | 2026-12-06 | `rising17-zeroflte-261206-1255` / `176f9e3` | `0001..0043` | `72ebba3b894f` | `c6e803453cec` | RisingOS 9 Vanilla, user, Enforcing. `git checkout rising17-zeroflte-261206-1255`; flash OTA in TWRP (SYSTEM+BOOT only) |
+| `v19-codec-sleep-fix-0043` | 2026-12-06 | `rising17-zeroflte-261206-1255` / `8419a93` | `0001..0043` | `72ebba3b894f` | `c6e803453cec` | RisingOS 9 Vanilla, user, Enforcing. `git checkout rising17-zeroflte-261206-1255`; flash OTA in TWRP (SYSTEM+BOOT only) |
 
 ## 2. DO_NOT_BREAK_LIST (golden 261206-1255). On EvoX: boot/Enforcing/launcher (logs), both cameras + FP after sleep + face enrol (user) OK; rest only adb state checks
 | Subsystem | Status | Active_Patches / Config | Verified_Metric (golden 261206-1255) |
