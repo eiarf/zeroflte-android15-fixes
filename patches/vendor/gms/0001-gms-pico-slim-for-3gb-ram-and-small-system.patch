@@ -2,7 +2,7 @@ From: zeroflte-rising17 <eiarf@users.noreply.github.com>
 Subject: [PATCH] gms: slim pico gapps and use AOSP SetupWizard for 3GB RAM and small system
 
 diff --git a/gms_pico.mk b/gms_pico.mk
-index 7f7e9ce..06c7de8 100644
+index 7f7e9ce..1c447d7 100644
 --- a/gms_pico.mk
 +++ b/gms_pico.mk
 @@ -15,6 +15,12 @@
@@ -18,7 +18,7 @@ index 7f7e9ce..06c7de8 100644
  
  # APEX
  DISABLE_DEXPREOPT_CHECK := true
-@@ -23,49 +29,27 @@ PRODUCT_PACKAGES += \
+@@ -23,49 +29,28 @@ PRODUCT_PACKAGES += \
      com.google.android.gmssystem.prodvic
  
  # Quick Tap
@@ -69,11 +69,12 @@ index 7f7e9ce..06c7de8 100644
 -    VelvetGo \
 -    VerifierPrebuiltClassic \
 -    WellbeingPrebuilt
++    Velvet \
 +    VerifierPrebuiltClassic
  
  # system/app
  PRODUCT_PACKAGES += \
-@@ -78,21 +62,11 @@ PRODUCT_PACKAGES += \
+@@ -78,21 +63,11 @@ PRODUCT_PACKAGES += \
      GooglePackageInstaller \
      TagGoogle
  

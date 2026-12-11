@@ -150,7 +150,9 @@ BOARD_BOOTIMAGE_PARTITION_SIZE := 29360128
 # passes cache_size on from this size alone.
 BOARD_CACHEIMAGE_PARTITION_SIZE := 209715200
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 35651584
-BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3124019200
+# Raised 2026-12-11 on owner order to the SYSTEM size measured on HER unit (3,879,731,200 B).
+# A unit with a smaller SYSTEM partition must NOT flash this zip. Old cap: 3124019200.
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3879731200
 # Vanilla builds trigger Lineage BoardConfigReservedSize (+2.1 GB) unless disabled.
 WITHOUT_RESERVED_SIZE := true
 BOARD_ROOT_EXTRA_FOLDERS += efs cpefs

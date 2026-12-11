@@ -8,7 +8,7 @@ BUILD_TYPE="${BUILD_TYPE:-user}"
 JOBS="${JOBS:-$(nproc)}"
 WITH_GMS="${WITH_GMS:-true}"
 CLEAN_MODE="${CLEAN_MODE:-none}"   # none | installclean | clean
-MAX_SYSTEM_BYTES=3124019200       # SM-G920F /system partition = 762700 * 4096 (2979.3 MiB)
+MAX_SYSTEM_BYTES=3879731200       # SYSTEM size measured on owner unit 2026-12-10 (947200 * 4096); old cap 3124019200
 
 if [[ ! -f "$ROM_DIR/build/envsetup.sh" ]]; then
     echo "error: ROM_DIR ($ROM_DIR) missing build/envsetup.sh" >&2

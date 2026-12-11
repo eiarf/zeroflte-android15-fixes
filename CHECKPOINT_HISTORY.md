@@ -107,6 +107,13 @@
 
 ---
 
+## [evox17 | 2026-12-11 19:16] archived r2 zip line
+  evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 (build 1 27b9dbb0… superseded)", bytes: 1639614492, sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/" }
+
+## [evox17 | 2026-12-11 19:15] archived from CHECKPOINT.md (R3 row, r3 zip line)
+| `R3` | none | rebuild 3 12-11 01:53: repackage with 0044 boot, R2 changes carried, no Google app (I11) |
+  evox_ota_zip_r3: { file: "EvolutionX-17.0-20261210-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 content + boot 0044; NOT flashed", bytes: 1639614604, sha256: "e912d8382df3b30db6d4d99611011b06c3deaa4bfe4a89265e2519cb6eee9927" }
+
 ## [evox17 | 2026-12-11 02:00] archived from CHECKPOINT.md (R2 row, P0 launcher line)
 | `R2` | gms 0001, `lineage_zeroflte.mk`, `init_postboot_sh.te` | rebuild 2: Pixel Launcher kept, face unlock on, 3 postboot allows |
 - `[P0 FIXED 01:40]` Launcher3 crash loop (detail in CHECKPOINT_HISTORY.md). Other open items: ISSUES_20261210.md.
