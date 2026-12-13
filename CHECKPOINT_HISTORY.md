@@ -107,6 +107,13 @@
 
 ---
 
+## [evox17 | 2026-12-13 19:35] archived from CHECKPOINT.md (r2 zip, dt lines, E01..E08, apply_patches note)
+  evox_ota_zip_r2: { note: "on device SYSTEM; rebuild 2, boot inside lacks 0044", sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2" }
+  dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
+  evox_dt_img: { bytes: 88064, note: "sha256 = golden dt_img (byte-identical)" }
+| `E01..E08` | bundle | manifest renamed for EvoX, Dolby + ViPER removed, product flags, scripts, preflight/handoff (rows in CHECKPOINT_HISTORY.md) |
+- `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
+
 ## [evox17 | 2026-12-11 19:16] archived r2 zip line
   evox_ota_zip: { file: "EvolutionX-17.0-20261209-zeroflte-12.5-Unofficial.zip", note: "rebuild 2 (build 1 27b9dbb0… superseded)", bytes: 1639614492, sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2", url: "https://ferrari.serverhive.in/eiarf/evox17-zeroflte/" }
 

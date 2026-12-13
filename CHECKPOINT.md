@@ -1,9 +1,9 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-11 19:15 WIB"
-PHASE: 5   # ON DEVICE: rebuild 2 SYSTEM (flashed 01:34) + kernel-fix 0044 BOOT (flashed 05:51). Paused by user 16:03 ("gini dulu aja")
+UPDATED: "2026-12-13 19:35 WIB"
+PHASE: 5   # ON DEVICE: rebuild 4 flashed 2026-12-13 19:28 (her order via custom rom chat 19:20, no wipe), booted 19:29 Enforcing, 0 crash. Server rental ENDED 2026-12-12 21:49 WIB: no fix builds until she orders one.
 ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
-CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9, v19-codec-sleep-fix-0043). EvoX rebuild 2 + boot 0044 is the current device state, not golden (no romstab/R27)."
+CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9). EvoX rebuild 4 on device since 2026-12-13 19:28 (SYSTEM r4 + BOOT 0044 readback ef54549b); not golden (no romstab/R27)."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0044 + SukiSU-Nova (device runs 0001..0044)"
 SELINUX: "Enforcing (golden and EvoX rebuild 2 on device)"
 BUILD_TYPE: "user (as golden; user not asked)"
@@ -13,24 +13,21 @@ PARTITION_CAPS_BYTES: { system: 3879731200, boot: 29360128, vendor: 0, recovery:
 LAST_ARTIFACTS:   # hashes re-verified on laptop + server 16:05 WIB
   ota_zip: { file: "RisingOS-9-261206-1255-VANILLA-COMMUNITY-zeroflte-ota.zip", bytes: 1484695016, sha256: "c6e803453cec5a26feb507d37c5c5a104c5ad503b22e2abe31d87045b4576174" }
   boot_img: { file: "boot_261206-1255.img", bytes: 26269712, sha256: "72ebba3b894fbeb167e7bc8624c55cc49e960b19daf60e76150ba5d0e3d74224" }
-  dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
-  evox_ota_zip_r2: { note: "on device SYSTEM; rebuild 2, boot inside lacks 0044", sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2" }
-  evox_ota_zip_r4: { file: "EvolutionX-17.0-20261211-zeroflte-12.5-Unofficial.zip", note: "r4: Google app + raised cap, HER unit only; NOT flashed; r3 e912d838… kept as fallback", bytes: 1819056339, sha256: "d86101e9685a898b529e2463ed80f5399cab29326c1a09dc682106af24fa3250" }
-  evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46", note: "boot INSIDE the zip = WITHOUT 0044. Reflashing the zip brings the FP bug back: flash boot_kfix0044 after it, or rebuild the zip." }
-  evox_boot_kfix0044: { file: "boot_kfix0044_20261210.img", bytes: 26269712, sha256: "ef54549b75e528e1b39da29b1a8b5fce17e4db4741acf595bd70caff12d0b1f8", note: "ON DEVICE since 05:51 (dd to BOOT from TWRP, readback hash OK, TWRP intact)" }
-  evox_dt_img: { bytes: 88064, note: "sha256 = golden dt_img (byte-identical)" }
+  evox_ota_zip_r4: { file: "EvolutionX-17.0-20261211-zeroflte-12.5-Unofficial.zip", note: "FLASHED 2026-12-13 19:28 no wipe, booted Enforcing 0 crash; Google app in /system; HER unit only; zip also left at /sdcard/r4_evox17.zip", bytes: 1819056339, sha256: "d86101e9685a898b529e2463ed80f5399cab29326c1a09dc682106af24fa3250" }
+  evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46", note: "boot INSIDE rebuild 2 zip = WITHOUT 0044. Reflashing rebuild 2 brings the FP bug back; r3/r4 zips carry 0044." }
+  evox_boot_kfix0044: { file: "boot_kfix0044_20261210.img", bytes: 26269712, sha256: "ef54549b75e528e1b39da29b1a8b5fce17e4db4741acf595bd70caff12d0b1f8", note: "ON DEVICE; readback re-verified 2026-12-13 19:32 after r4 flash" }
 CRITICAL_DO_NOT_DO:
   - "NEVER flash a build-generated recovery image (recovery_261206-0925.img stuck at Samsung logo). Keep TWRP_3.7.0-9-2-fakeman_zeroflte.img sha256=9e809b78c108d19fc5b3ea12768904c761af5af8166f8bdee2c8399dad652591"
   - "NEVER touch EFS, CPEFS, sboot/bootloader, param, persist [R21]. OTA must flash SYSTEM and BOOT only."
   - "NO repartition / PIT flash: user only asked about it (2026-12-09 21:41); not approved, no procedure audited."
-  - "Flash orders used up (rebuild 2 at 01:02, boot 0044 at 05:49). Any further flash needs a new order from her."
+  - "Flash order for r4 used 2026-12-13 19:28. Any further flash needs a new order from her. She is tired (19:28): record issues, no fix work until her signal."
   - "Do not re-add ViPER or Dolby (user decision 2026-12-09)."
   - "No 20-min deep-sleep delay / wakelock workaround [R26]."
-  - "Server: max 2 ROM sources, ask admin before risky changes; rental ends 2026-12-12 20:19 IST."
+  - "Server rental ENDED 2026-12-12 21:49 WIB. No build machine; a fix needs a new server + her order."
 ```
 USER_ORDER (2026-12-09 22:12): run to a finished ROM zip without asking; fix build errors per guideline; every fix = patch in `patches/` wired in `apply_patches.sh` (or bundle edit) + a line in section 3, synced to all copies. Flash/repartition excluded.
 USER_SCOPE (2026-12-09): EvoX 17 from `eiarf/zeroflte-android15-fixes` `rising-17`, same condition as golden, GApps, SukiSU-Nova kept, ViPER + Dolby removed, no camera/idle regressions.
-BUNDLE: git branch `evox-17` (base 8419a93; on GitHub since 12-11; history rewritten 12-11 20:15 to drop scripts/server_control.py, old base was 176f9e3). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse, server `~/zeroflte-evox17`. CHECKPOINT.md identical in all (sha256). Old: `CHECKPOINT_HISTORY.md` (grep only).
+BUNDLE: git branch `evox-17` on GitHub (base 8419a93). Copies: laptop `D:\evox17-zeroflte-manifest\`, Muse. CHECKPOINT.md identical in both (sha256); server copy gone with the rental. Old: `CHECKPOINT_HISTORY.md` (grep only).
 
 ## 1. GOLDEN_ROLLBACK_ANCHORS
 | Anchor_ID | Date | Git_Tag / Commit | Patches | Boot_SHA256 | OTA_SHA256 | Rollback_Cmd / Notes |
@@ -85,14 +82,12 @@ Platform `patches/` (33 files; 33/33 pass `git apply --check` against EvoX cnb /
 EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | ID | Repo / Scope | 1-Line_Purpose |
 | :--- | :--- | :--- |
-| `E01..E08` | bundle | manifest renamed for EvoX, Dolby + ViPER removed, product flags, scripts, preflight/handoff (rows in CHECKPOINT_HISTORY.md) |
 | `R4` | gms 0001 (+Velvet); cap 3124019200 -> 3879731200 in `BoardConfigCommon.mk`, `build_rom.sh` | rebuild 4 12-11 19:09 (her order 18:53), 0 failures; system.new.dat 3,380,785,152 B. Carries R2 + boot 0044. |
 
 ## 4. OPEN_ISSUES & OPEN_WORKAROUNDS
-- `[P2]` `apply_patches.sh` uses plain `git apply` (idempotent), no `git commit` as [R04] words it.
-- `[P1 I10 USER-VERIFIED 13:54, LOG PROOF OWED]` Fingerprint enrol fails after first deep sleep: `vfsspi_pm_suspend` cuts LDO/OCP, resume never restores -> TA "FP Sensor is out of order", error 8/2. Proof: logs/evox_20261210_fp. Fix = kernel `0044`, on device since 05:51: enrolled, unlocks after unplugged sleep (user). Owed: dmesg proof [R10] + [R27]. Golden has same code (unverified there). Face unlock enrol OK (user 05:36).
+- `[P1 I10 USER-VERIFIED, LOG PROOF STILL OWED]` Fingerprint enrol fails after first deep sleep without 0044. 0044 on device (readback ef54549b 2026-12-13). After r4 flash: HAL alive, 1 print, 0 HAL deaths, SPI normal (palSpiProtocol.c:1107), suspend_stats 0/0 (no sleep yet). NOT proven: unlock after unplugged sleep on r4, dmesg regulator-on-at-resume [R10], [R27].
 - `[P2]` Golden issues carried over: hot under TikTok (80-87 C); one intermittent `pl330_irq_handler` external abort when switching audio apps; not reproducible.
-- `[P2 I11 FIX BUILT r4, UNTESTED]` Pixel Launcher settings NPE without Google app. r4 ships Velvet 17.32 in /product/priv-app (privapp xml present). Not flashed; fix unverified on device [R10]. Until then her Play Store install is the workaround.
+- `[P2 I11 FIXED ON DEVICE 2026-12-13]` r4 flashed: Velvet 17.32.82 in /system/product/priv-app (pm path = system, installer null), Pixel Launcher is HOME, 0 crash. Launcher settings screen NOT opened by adb (activity name unresolved from shell; she confirmed it opens with Google present on 12-11).
 - `OPEN_WORKAROUND:` none.
 
 ## 5. RULED_OUT_INDEX (carried from golden; full list and proofs in CHECKPOINT_HISTORY.md section 6)
@@ -104,9 +99,10 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 | Deep-sleep `Undefined instruction` | stale I-cache only (`0017`) | vmlinux compare showed bit-flip = rail brownout; fixed by `0031` |
 
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
-- **Suite & Verdict:** EvoX adb smoke 00:52 WIB: boots, Enforcing; state checks pass; rear+front camera OK (user). ISSUES_20261210.md
-- **Deep-Sleep (`[R27]`):** EvoX: not run (user: FP unlock after sleep OK 13:54). Golden: 20/20, 0 PMIC reboot.
-- **Counts & Metrics:** Rebuild 2 on device 01:40 (uptime 4 min): Enforcing, 0 FATAL, 0 tombstone, 0 panic, /system 771M free on device (r2 image, old cap), RECOVERY = TWRP 9e809b78…. Since 05:51 BOOT sha = ef54549b… (readback), boot OK, 48 modules, 0 FATAL.
+- **Suite & Verdict:** EvoX adb smoke only; no romstab. ISSUES_20261210.md
+- **Deep-Sleep (`[R27]`):** EvoX not run. Golden 20/20, 0 PMIC reboot.
+- **Counts & Metrics:** r4 first boot 2026-12-13 19:29-19:32: boot_completed, Enforcing, 0 FATAL, no new tombstone, Wi-Fi associated, BT ON, 2 cameras registered, FP HAL alive 1 print, /system 413,940 KiB free. NOT tested on r4: camera preview/photo (no camera activity resolved from shell), launcher settings screen, FP unlock after sleep, headset/BT audio/GNSS/SIM, romstab/R27.
+- **2026-12-13 issues (record only, her order 19:28):** (1) Kernel panic reboot ~19:18 BEFORE the flash, bootreason `kernel_panic,synchroomus_external_abort` = known golden pl330 pattern; ramoops kept on device /sys/fs/pstore, copy to laptop FAILED. r4 does not fix it. (2) adb push to /sdcard in Android reported success but file absent (cause unknown); push from TWRP to /data/media/0 worked + hash OK. (3) No build server. Waiting her signal for any fix.
 
 ## 7. NEXT_STEP
-Rebuild 4 (Google full, raised cap, boot 0044) built 12-11 19:09 on her 18:53 order, NOT flashed; flash needs her order. r4 zip is for HER unit only (SYSTEM 3,879,731,200 B). S6 otherwise paused since 12-10 16:03, not on USB. When resumed: (1) dmesg proof of 0044 (regulator on at resume, no palSpiProtocol.c:1097, suspend_stats) [R10]; (2) [R27] 10-15 cycles; (3) headset after sleep, BT, GNSS, SIM, romstab. Server rental + links end 2026-12-12 21:49 WIB.
+Rebuild 4 FLASHED 2026-12-13 19:28, booted, 0 crash (see section 6). Zip is for HER unit only. Waiting her signal (tired 19:28, server ended): record issues only. When resumed: (1) FP unlock after unplugged sleep + dmesg proof of 0044 [R10]; (2) camera preview/photo + launcher settings by hand; (3) [R27] 10-15 cycles; (4) headset after sleep, BT audio, GNSS, SIM, romstab; (5) kernel panic/pl330 if she wants it chased (needs a build server).
