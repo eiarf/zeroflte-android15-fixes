@@ -1,5 +1,7 @@
 Evolution X 17.0 (Android 17) for the Samsung Galaxy S6 Flat (`zeroflte`), built on a mainline 6.6 kernel.
 
+**IMPORTANT: after the first boot, install the Google app from the Play Store before opening Pixel Launcher settings. Without the Google app, Pixel Launcher settings crash every time. This is a known issue in this build, not a broken install.**
+
 **This is an early, unofficial build. It was produced with heavy AI assistance and has only been tested on one phone. Flash at your own risk, keep a full backup, and do not use it as your only phone until you have tested it yourself.**
 
 ## Read this first
