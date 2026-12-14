@@ -1,6 +1,6 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-14 14:56 WIB"
+UPDATED: "2026-12-14 15:05 WIB"
 PHASE: 5   # ON DEVICE: rebuild 4 since 2026-12-13 19:28, no reboot in 19h22m (checked 12-14 14:51). Server ENDED 2026-12-12: no fix builds until she orders one.
 ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9). EvoX rebuild 4 on device since 2026-12-13 19:28 (SYSTEM r4 + BOOT 0044 readback ef54549b); not golden (no romstab/R27)."
@@ -36,11 +36,9 @@ BUNDLE: git branch `evox-17` on GitHub (base 8419a93). Copies: laptop `D:\evox17
 | Subsystem | Status | Active_Patches / Config | Verified_Metric (golden 261206-1255) |
 | :--- | :--- | :--- | :--- |
 | Display & Touch | OK on golden | `s6_kms_hwcomposer` + minigbm (`external/minigbm 0001,0002`), composer 2.1 (`hardware/interfaces 0001`), kernel `0002,0016,0027`, blur off | 1440x2560 @ 60 Hz, panel S6E3HA2 |
-| Audio & 3.5mm Jack | OK on golden | `zero-wm1840`, kernel `0004,0018,0041,0043`; Dolby effect (ID 11) REMOVED for EvoX | 48 kHz PCM16; 3/3 deep-sleep with headset, 0 madera IRQ storm, no `out_write` I/O error |
 | Power / Thermal / Deep-Sleep | OK on golden | kernel `0006,0013,0020..0024,0030..0032,0034,0037..0040,0042`, clean `init.power.rc`, zram 2047 MiB lz4, ASV0 rails, `opp-suspend` | `[R27]` 20/20 deep-sleep, 0 PMIC WRSTBI reboot; 75 C idle/audio, 80-87 C TikTok |
 | Camera & Video Codec | OK on golden | HW FIMC-IS ISP + SoftISP + ak7375 AF (`0005,0010,0029`), MFC v9 (`0014,0025,0035`), `v4l2_codec2 0001`, VP9 on SW decoder | 2 camera devices (rear s5c73c2/S5K2P2, front s5k4e6); HW AVC/HEVC/VP8 |
 | Wi-Fi / BT / GNSS / RIL / FP | OK on golden | kernel `0015,0017,0023,0033,0026,0022,0011`, `hardware/samsung 0001`, `hardware/samsung_slsi/nfc 0001`, IR, bypass charging | BT crashed 0 times; 12 sensors; HAL deaths 0 |
-| UX / SetupWizard / Fonts / Root | CHANGES on EvoX | SukiSU-Nova (kernel `0001`, `local_repos/sukisu_nova_kernel`, `SukiSU.apk`); EvoX GApps pico slim replaces Vanilla setup | golden: SukiSU v4.1.0, 204 fonts. EvoX: SukiSU manager v3.0.0 adb-installed, su = uid 0 |
 
 ## 3. ACTIVE_PATCH_INDEX
 Kernel `patches/kernel/` (44 files; 0001..0043 byte-identical to golden; applied by `scripts/build_kernel_linux.sh`):
@@ -103,4 +101,4 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 - **Issues (record only, her order 12-13 19:28; server ended):** (1) Kernel panic reboot 12-13 ~19:18 BEFORE flash (synchroomus_external_abort, golden pl330 pattern); ramoops on device, laptop copy failed; r4 does not fix it. (2) adb push to /sdcard in Android silently lost the zip; TWRP push worked. (3) Deep sleep 12-14 14:41-14:56 read-only: suspend_stats success 123 / fail 26 (~17% fail: freeze 2, suspend 7, late 1), battery 90->58% in ~19 h (~1.7%/h, partly on USB), dmesg "entering sleep" every 1-2 s in the sampled window + repeated IRQ66/127 affinity failed(-22); cause unproven, not proven continuous or USB-only. No panic/Oops/pl330 this boot, 0 crash, no wakelock held (NfcService routing wakelock ms-long every ~18 s). (4) FP unlock after unplugged sleep still untested (accept/reject 0).
 
 ## 7. NEXT_STEP
-Rebuild 4 on device since 2026-12-13 19:28, no reboot in 19 h. Zip is for HER unit only. Waiting her signal (server ended): record issues only. When resumed: (1) FP unlock after unplugged sleep + dmesg proof of 0044 [R10]; (2) camera preview/photo + launcher settings by hand; (3) suspend-fail/drain cause; (4) [R27] 10-15 cycles; (5) headset, BT audio, GNSS, SIM, romstab; (6) kernel panic/pl330 (needs a build server).
+Rebuild 4 on device since 2026-12-13 19:28, no reboot in 19 h. Zip is for HER unit only, never publish it. PUBLIC RELEASE 2026-12-14 on her order: rebuild 3 zip (standard cap, boot 0044, never flashed) as GitHub pre-release `evox17-zeroflte-20261210` on eiarf/zeroflte-android15-fixes, English notes in RELEASE_NOTES_evox17_20261210.md, checkpoint pushed to branch evox-17 so work can continue later. Waiting her signal for fixes (server ended). When resumed: (1) FP unlock after unplugged sleep + dmesg proof of 0044 [R10]; (2) camera preview/photo + launcher settings by hand; (3) suspend-fail/drain cause; (4) [R27] 10-15 cycles; (5) headset, BT audio, GNSS, SIM, romstab; (6) kernel panic/pl330 (needs a build server).
