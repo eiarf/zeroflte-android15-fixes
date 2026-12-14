@@ -1,7 +1,7 @@
 # CHECKPOINT — zeroflte / Galaxy S6 Flat SM-G920F/I (Evolution X 17 `cnb` / Android 17) [HOT_STATE]
 ```yaml
-UPDATED: "2026-12-13 19:35 WIB"
-PHASE: 5   # ON DEVICE: rebuild 4 flashed 2026-12-13 19:28 (her order via custom rom chat 19:20, no wipe), booted 19:29 Enforcing, 0 crash. Server rental ENDED 2026-12-12 21:49 WIB: no fix builds until she orders one.
+UPDATED: "2026-12-14 14:56 WIB"
+PHASE: 5   # ON DEVICE: rebuild 4 since 2026-12-13 19:28, no reboot in 19h22m (checked 12-14 14:51). Server ENDED 2026-12-12: no fix builds until she orders one.
 ACTIVE_ROLE: "BUILDER"   # ARCHITECT wrote 0044; BUILDER built kernel + bootimage
 CURRENT_GOLDEN_ANCHOR: "rising17-zeroflte-261206-1255 (RisingOS 9). EvoX rebuild 4 on device since 2026-12-13 19:28 (SYSTEM r4 + BOOT 0044 readback ef54549b); not golden (no romstab/R27)."
 KERNEL: "Linux 6.6.144-4k, eiarf/SM_G92X lineage-22.2-android15-6.6 + patches/kernel 0001..0044 + SukiSU-Nova (device runs 0001..0044)"
@@ -12,7 +12,6 @@ PARTITION_LAYOUT: "A-only, Legacy Static (no super), AVB/vbmeta N/A, /data f2fs 
 PARTITION_CAPS_BYTES: { system: 3879731200, boot: 29360128, vendor: 0, recovery: 35651584, cache: 209715200 }
 LAST_ARTIFACTS:   # hashes re-verified on laptop + server 16:05 WIB
   ota_zip: { file: "RisingOS-9-261206-1255-VANILLA-COMMUNITY-zeroflte-ota.zip", bytes: 1484695016, sha256: "c6e803453cec5a26feb507d37c5c5a104c5ad503b22e2abe31d87045b4576174" }
-  boot_img: { file: "boot_261206-1255.img", bytes: 26269712, sha256: "72ebba3b894fbeb167e7bc8624c55cc49e960b19daf60e76150ba5d0e3d74224" }
   evox_ota_zip_r4: { file: "EvolutionX-17.0-20261211-zeroflte-12.5-Unofficial.zip", note: "FLASHED 2026-12-13 19:28 no wipe, booted Enforcing 0 crash; Google app in /system; HER unit only; zip also left at /sdcard/r4_evox17.zip", bytes: 1819056339, sha256: "d86101e9685a898b529e2463ed80f5399cab29326c1a09dc682106af24fa3250" }
   evox_boot_img: { bytes: 26269712, sha256: "c2508193a5de58e9f75faa4376a99f34f471c531ba1e726bb9a546c17a24cb46", note: "boot INSIDE rebuild 2 zip = WITHOUT 0044. Reflashing rebuild 2 brings the FP bug back; r3/r4 zips carry 0044." }
   evox_boot_kfix0044: { file: "boot_kfix0044_20261210.img", bytes: 26269712, sha256: "ef54549b75e528e1b39da29b1a8b5fce17e4db4741acf595bd70caff12d0b1f8", note: "ON DEVICE; readback re-verified 2026-12-13 19:32 after r4 flash" }
@@ -32,7 +31,6 @@ BUNDLE: git branch `evox-17` on GitHub (base 8419a93). Copies: laptop `D:\evox17
 ## 1. GOLDEN_ROLLBACK_ANCHORS
 | Anchor_ID | Date | Git_Tag / Commit | Patches | Boot_SHA256 | OTA_SHA256 | Rollback_Cmd / Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `v19-codec-sleep-fix-0043` | 2026-12-06 | `rising17-zeroflte-261206-1255` / `8419a93` | `0001..0043` | `72ebba3b894f` | `c6e803453cec` | RisingOS 9 Vanilla, user, Enforcing. `git checkout rising17-zeroflte-261206-1255`; flash OTA in TWRP (SYSTEM+BOOT only) |
 
 ## 2. DO_NOT_BREAK_LIST (golden 261206-1255). On EvoX: boot/Enforcing/launcher (logs), both cameras + FP after sleep + face enrol (user) OK; rest only adb state checks
 | Subsystem | Status | Active_Patches / Config | Verified_Metric (golden 261206-1255) |
@@ -100,9 +98,9 @@ EvoX changes made on branch `evox-17` (2026-12-09, ARCHITECT):
 
 ## 6. LAST_STABILITY_AUDIT (`romstab` + `[R27]` Deep-Sleep)
 - **Suite & Verdict:** EvoX adb smoke only; no romstab. ISSUES_20261210.md
-- **Deep-Sleep (`[R27]`):** EvoX not run. Golden 20/20, 0 PMIC reboot.
+- **Deep-Sleep (`[R27]`):** EvoX not run; 12-14 read-only: 123 suspends OK, 26 failed. Golden 20/20.
 - **Counts & Metrics:** r4 first boot 2026-12-13 19:29-19:32: boot_completed, Enforcing, 0 FATAL, no new tombstone, Wi-Fi associated, BT ON, 2 cameras registered, FP HAL alive 1 print, /system 413,940 KiB free. NOT tested on r4: camera preview/photo (no camera activity resolved from shell), launcher settings screen, FP unlock after sleep, headset/BT audio/GNSS/SIM, romstab/R27.
-- **2026-12-13 issues (record only, her order 19:28):** (1) Kernel panic reboot ~19:18 BEFORE the flash, bootreason `kernel_panic,synchroomus_external_abort` = known golden pl330 pattern; ramoops kept on device /sys/fs/pstore, copy to laptop FAILED. r4 does not fix it. (2) adb push to /sdcard in Android reported success but file absent (cause unknown); push from TWRP to /data/media/0 worked + hash OK. (3) No build server. Waiting her signal for any fix.
+- **Issues (record only, her order 12-13 19:28; server ended):** (1) Kernel panic reboot 12-13 ~19:18 BEFORE flash (synchroomus_external_abort, golden pl330 pattern); ramoops on device, laptop copy failed; r4 does not fix it. (2) adb push to /sdcard in Android silently lost the zip; TWRP push worked. (3) Deep sleep 12-14 14:41-14:56 read-only: suspend_stats success 123 / fail 26 (~17% fail: freeze 2, suspend 7, late 1), battery 90->58% in ~19 h (~1.7%/h, partly on USB), dmesg "entering sleep" every 1-2 s in the sampled window + repeated IRQ66/127 affinity failed(-22); cause unproven, not proven continuous or USB-only. No panic/Oops/pl330 this boot, 0 crash, no wakelock held (NfcService routing wakelock ms-long every ~18 s). (4) FP unlock after unplugged sleep still untested (accept/reject 0).
 
 ## 7. NEXT_STEP
-Rebuild 4 FLASHED 2026-12-13 19:28, booted, 0 crash (see section 6). Zip is for HER unit only. Waiting her signal (tired 19:28, server ended): record issues only. When resumed: (1) FP unlock after unplugged sleep + dmesg proof of 0044 [R10]; (2) camera preview/photo + launcher settings by hand; (3) [R27] 10-15 cycles; (4) headset after sleep, BT audio, GNSS, SIM, romstab; (5) kernel panic/pl330 if she wants it chased (needs a build server).
+Rebuild 4 on device since 2026-12-13 19:28, no reboot in 19 h. Zip is for HER unit only. Waiting her signal (server ended): record issues only. When resumed: (1) FP unlock after unplugged sleep + dmesg proof of 0044 [R10]; (2) camera preview/photo + launcher settings by hand; (3) suspend-fail/drain cause; (4) [R27] 10-15 cycles; (5) headset, BT audio, GNSS, SIM, romstab; (6) kernel panic/pl330 (needs a build server).

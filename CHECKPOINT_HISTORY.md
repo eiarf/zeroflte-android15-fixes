@@ -107,6 +107,10 @@
 
 ---
 
+## [evox17 | 2026-12-14 14:56] archived from CHECKPOINT.md (golden boot line, golden anchor row)
+  boot_img: { file: "boot_261206-1255.img", bytes: 26269712, sha256: "72ebba3b894fbeb167e7bc8624c55cc49e960b19daf60e76150ba5d0e3d74224" }
+| `v19-codec-sleep-fix-0043` | 2026-12-06 | `rising17-zeroflte-261206-1255` / `8419a93` | `0001..0043` | `72ebba3b894f` | `c6e803453cec` | RisingOS 9 Vanilla, user, Enforcing. `git checkout rising17-zeroflte-261206-1255`; flash OTA in TWRP (SYSTEM+BOOT only) |
+
 ## [evox17 | 2026-12-13 19:35] archived from CHECKPOINT.md (r2 zip, dt lines, E01..E08, apply_patches note)
   evox_ota_zip_r2: { note: "on device SYSTEM; rebuild 2, boot inside lacks 0044", sha256: "63cd90ceae750d82c9b9189ff3c6d778247d18a81c74048a612228418baca2b2" }
   dt_img: { file: "dt_261206-1255.img", bytes: 88064, sha256: "edc23e8221cca822afd2227e83e3fcbd3edd2b102cda60a1fb4cc47be8267933" }
