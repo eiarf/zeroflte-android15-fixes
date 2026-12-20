@@ -8,7 +8,7 @@ This is a GSI port, not a ROM built from full Android source. The
 system is MagicOS 8.0.0.172 (Honor X40 GT, Android 14) from the
 MysticGSI build, adapted by me to this old Exynos 7420 phone. The
 kernel is CometKernel 3.10.108 for Exynos 7420
-(github.com/garrett20090/Cometkernel-7420). The vendor side is kang from UranusOS rom,
+(github.com/eiarf/Cometkernel-7420 (fork of garrett20090/Cometkernel-7420, branch magicos8-zeroflte)). The vendor side is kang from UranusOS rom,
 adapted by me -- permission from the UranusOS authors is still open, I am
 writing that here honestly, credits alone are not permission.
 NikGapps Core is included and HMS is kept. BakaSU root is in the
