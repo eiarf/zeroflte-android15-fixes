@@ -96,8 +96,36 @@ formatted data and cache, and it clean-booted successfully
 for the first boot, 2026-12-20).
 
 ## Source
-- Port source, patches and checkpoint:
-  [magicos8-zeroflte branch](https://github.com/eiarf/zeroflte-android15-fixes/tree/magicos8-zeroflte)
+
+Let me explain the source properly, because "port source" alone
+does not say much:
+
+This is a GSI port, not a ROM built from full Android source.
+The system is MagicOS 8.0.0.172 (Honor X40 GT, Android 14) from
+the MysticGSI build, and I adapted it to my Galaxy S6 Flat
+(zeroflte). The kernel is CometKernel 3.10.108 for Exynos 7420
+(github.com/garrett20090/Cometkernel-7420), with BakaSU. The vendor side is kang from UranusOS rom,
+adapted by me — permission from the UranusOS authors
+is still open, I am saying that honestly here, credits are not
+the same as permission. NikGapps Core is included, HMS is kept,
+and the BakaSU manager app has to be installed manually.
+
+In the [magicos8-zeroflte branch](https://github.com/eiarf/zeroflte-android15-fixes/tree/magicos8-zeroflte)
+you can find:
+
+- `project-manifest.yaml` + `zeroflte-magicos8.xml` — manifest of
+  where the pieces came from
+- `CHECKPOINT.md` — my full checkpoint/work log of the port
+- `patches/` — shim source and patch scripts I wrote, including
+  the camera provider shim, the video fence fix and the
+  media.codec fd-leak strip that are in this exact zip
+  (see `patches/README.md` for the full list)
+- `tools/` — small repack/audit/preflight scripts
+
+What is not in the branch: the donor system, vendor blobs, raw
+base trees and raw logs, so the branch alone cannot rebuild the
+exact zip. It is manifest + checkpoint + patches + tools, not a
+full source tree.
 
 ## SHA-256 Checksum
 - `MagicOS8-zeroflte-20261220-fixed.zip` (3,756,217,440 bytes):

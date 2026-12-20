@@ -1,0 +1,4 @@
+service s6-buttonled /vendor/bin/hw/s6-buttonled-service
+    class hal
+    user system
+    group system

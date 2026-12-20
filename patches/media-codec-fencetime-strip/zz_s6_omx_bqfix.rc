@@ -1,0 +1,11 @@
+# S6 edge: Exynos OMX hardware codecs (HIDL OMX 1.0). libc++ dir first: the vendor mapper impl needs a newer libc++ than vndk v31 has.
+service vendor.media.omx /vendor/bin/hw/android.hardware.media.omx@1.0-service
+    disabled
+    class hal
+    user mediacodec
+    group camera drmrpc mediadrm
+    ioprio rt 4
+    setenv LD_LIBRARY_PATH /vendor/lib/s6omx
+    setenv LD_PRELOAD /vendor/lib/libgbs_bqfix.so
+    interface android.hardware.media.omx@1.0::IOmx default
+    interface android.hardware.media.omx@1.0::IOmxStore default

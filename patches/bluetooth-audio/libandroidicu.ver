@@ -1,0 +1,6 @@
+LIBANDROIDICU_EXTERNAL_1 {
+  global:
+    UCNV_FROM_U_CALLBACK_STOP_android;
+    UCNV_TO_U_CALLBACK_STOP_android;
+  local: *;
+};
