@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Local manifest jalur terbuka MagicOS 8 zeroflte.
+     Basis: LineageOS 21 (Android 14) + samsungexynos7420.
+     Repo init: repo init -u https://github.com/LineageOS/android.git -b lineage-21.0
+     File ini ditaruh di .repo/local_manifests/ sebelum repo sync.
+     Branch semua terverifikasi ls-remote 2026-12-16.
+     BELUM di-sync: menunggu keputusan server Valentina. -->
+<manifest>
+  <remote name="samsungexynos7420" fetch="https://github.com/samsungexynos7420" />
+  <remote name="garrett20090" fetch="https://github.com/garrett20090" />
+
+  <project path="device/samsung/universal7420-common" name="android_device_samsung_universal7420-common" remote="samsungexynos7420" revision="lineage-21.0-unify" />
+  <project path="device/samsung/zerofltexx" name="android_device_samsung_zerofltexx" remote="samsungexynos7420" revision="lineage-20" />
+  <project path="vendor/samsung" name="proprietary_vendor_samsung" remote="samsungexynos7420" revision="lineage-21.0-unify" />
+  <project path="device/samsung_slsi/sepolicy" name="android_device_samsung_slsi_sepolicy" remote="samsungexynos7420" revision="lineage-21" />
+  <!-- hardware/samsung dari LineageOS resmi (org 7420 hanya sampai lineage-19.1) -->
+  <project path="hardware/samsung" name="LineageOS/android_hardware_samsung" revision="lineage-21" />
+  <project path="hardware/samsung_slsi-linaro/exynos" name="android_hardware_samsung_slsi-linaro_exynos" remote="samsungexynos7420" revision="lineage-21.0" />
+  <project path="hardware/samsung_slsi-linaro/exynos5" name="android_hardware_samsung_slsi-linaro_exynos5" remote="samsungexynos7420" revision="lineage-21.0" />
+  <project path="hardware/samsung_slsi-linaro/graphics" name="android_hardware_samsung_slsi-linaro_graphics" remote="samsungexynos7420" revision="lineage-21.0" />
+  <project path="hardware/samsung_slsi-linaro/config" name="android_hardware_samsung_slsi-linaro_config" remote="samsungexynos7420" revision="lineage-21.0" />
+  <project path="hardware/samsung_slsi-linaro/openmax" name="android_hardware_samsung_slsi-linaro_openmax" remote="samsungexynos7420" revision="lineage-21.0" />
+  <!-- Kernel: CometKernel downstream 3.10 sesuai perintah Valentina (kernel bawaan) -->
+  <project path="kernel/samsung/universal7420" name="Cometkernel-7420" remote="garrett20090" revision="main" />
+</manifest>

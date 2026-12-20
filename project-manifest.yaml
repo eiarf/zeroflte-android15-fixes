@@ -1,0 +1,71 @@
+# Project manifest — MagicOS 8 zeroflte (Phase 0, 2026-12-16)
+# Sumber dicatat per item. Yang belum terverifikasi ditandai TODO_AUDIT, bukan fakta.
+project: magicos8-zeroflte
+protocol: "ANDROID_CUSTOM_ROM_ENGINEERING_PROTOCOL v3.5"
+phase: 0
+role: ARCHITECT
+build_lock: ON
+server: null  # belum disewa per user 2026-12-16
+
+device:
+  name: "Samsung Galaxy S6 flat"
+  codename: zeroflte
+  model: SM-G920F
+  serial: "[REDACTED-serial]"  # selalu adb -s serial ini
+  soc: "Exynos 7420 (Cortex-A57/A53, ARMv8.0, Mali-T760, RAM 3GB)"
+  bootloader_seen: "G920IDVU4FRD1 (adb read-only 2026-12-16)"
+  current_rom: "Evolution X 17 rebuild 4, Android 17, kernel 6.6.144 mainline, Enforcing"
+  recovery: "TWRP fakeman — jangan flash recovery hasil build"
+  partitions_now:
+    layout: "A-only legacy static, no vendor, no super"
+    system_bytes: 3879731200
+    boot_bytes: 29360128
+    recovery_bytes: 35651584
+    cache_bytes: 209715200
+    vendor_bytes: 0
+    by_name: { BOOT: sda5, RECOVERY: sda6, EFS: sda3, PARAM: sda4, RADIO: sda8, CACHE: sda16, SYSTEM: sda15, USERDATA: sda18 }
+
+donor:
+  rom: "MagicOS 8.0.0.172"
+  android: "14 (API 34)"
+  device: "Honor X40 GT (ADT-AN00), board lahaina (Snapdragon 888)"
+  source_channel: "https://t.me/s/mysticgsi?q=MagicOS+8"
+  download: "https://sourceforge.net/projects/mystic-gsi-updates/files/Honor/Magicos-ADT-AN00-14-eng.root.20240913.165115-AB-20250106-MysticGSI.zip"
+  raw_image_gib: 8.98
+  fingerprint: "Honor/system_ext_qcom/system_ext_qcom:14/UP1A.231005.007/root09131656:user/release-keys"
+  security_patch: "2024-09-01"
+  zip_size_bytes: TODO_AUDIT
+  sha256: TODO_AUDIT
+  alternatives_recorded:
+    - "MagicOS 8.0.0.110 Magic4 LGE-AN00 taro raw 5.96 GiB (CPU lebih baru, risiko instruksi lebih tinggi)"
+
+base_reference_only:
+  # Permission policy HalleyOS (XDA): dilarang repack/redistribute/pakai sebagai base
+  # tanpa izin eksplisit langsung. Audit/referensi layout saja kecuali izin didapat.
+  halleyos:
+    thread: "https://xdaforums.com/t/wip-rom-oneui7-15-halleyos-for-exynos-7420.4807979/"
+    version_seen: "v1.3.1, One UI 7 / Android 15, CometKernel"
+    known_issues_s6: ["camera not working on Galaxy S6 series", "NFC", "VoLTE"]
+    attachments_seen: ["S6_Repartition_Tool.zip 768.4 KB", "Note5_repack_*.zip"]
+  uranusos:
+    thread: "https://xdaforums.com/t/rom-wip-alpha-uranusos-1-0-one-ui-9-android-17-for-galaxy-s6-s6-edge-exynos-7420.4811073/"
+    note: "One UI 9/Android 17 S6, CometKernel 3.10; permission policy sama, audit saja"
+  needed_from_base_audit:
+    - "layout partisi target (SYSTEM/VENDOR/METADATA/CACHE/USERDATA sizes)"
+    - "vendor HAL/blob set Exynos 7420 + VINTF manifest + sepolicy/file_contexts"
+    - "ramdisk/init/fstab untuk kernel downstream"
+    - "RIL/camera/audio/FP blob set dan status nyatanya"
+
+kernel:
+  decision: "downstream/bawaan saja, BUKAN mainline (user 2026-12-16)"
+  name: "CometKernel 3.10.108 Exynos 7420"
+  source: "https://github.com/garrett20090/Cometkernel-7420"
+  branch: TODO_AUDIT
+  defconfig_zeroflte: TODO_AUDIT
+
+gates_before_repartition_or_flash:
+  - "stock firmware + PIT terverifikasi di tangan"
+  - "backup EFS + full backup terverifikasi (adb pull, bukan exec-out di Windows)"
+  - "rollback repartition teruji/dokumen jelas"
+  - "baterai >=60%, adb key preinstalled, offline charging, pre-flash gate G1-G8"
+  - "perintah eksplisit user untuk image/langkah itu"
