@@ -19,14 +19,14 @@ what was done are in the branch root.
 These three were checked by hash against the exact zip in the
 pre-release (sha256 162134d27f77516db5e0fc12560ea34824cfc6ef30f177f7bfd16b7ad61f070c):
 
-- `camera-provider-shim/libhonor_camera_tags.c` — Honor camera tag
+- `camera-provider-shim/libhonor_camera_tags.c` -- Honor camera tag
   shim (v16c hardened, errno). Built .so sha256 starts `f338733c`.
   Keeps the Honor camera app talking to the old Samsung camera HAL;
   it writes some extra log lines, that is a known issue.
-- `camera-video-fence-fix5/libgbs_fence_fix5.c` — video fence fix
+- `camera-video-fence-fix5/libgbs_fence_fix5.c` -- video fence fix
   (fix5) that made camera video recording work. Built .so sha256
   starts `d16492d0`.
-- `media-codec-fencetime-strip/libgbs_bqfix.c` — FenceTime strip that
+- `media-codec-fencetime-strip/libgbs_bqfix.c` -- FenceTime strip that
   stopped the media.codec fd leak during long video recording.
   Built .so sha256 starts `b4909a4f`. Includes its init rc
   `zz_s6_omx_bqfix.rc`.
@@ -40,19 +40,19 @@ These were used on the way to the final image. The final state of
 these fixes is inside the released system image; treat the scripts
 as the record of how they were made, not as a one-click rebuild:
 
-- `button-light/` — button LED wrapper source and its init rc.
-- `bluetooth-audio/` — libandroidicu stub and FMQ check shim used
+- `button-light/` -- button LED wrapper source and its init rc.
+- `bluetooth-audio/` -- libandroidicu stub and FMQ check shim used
   for the Bluetooth A2DP audio host side, with build scripts.
-- `brightness-buttonlight/` — brightness/button-light scripts and
+- `brightness-buttonlight/` -- brightness/button-light scripts and
   the lights jar patch script.
-- `codec/` — codec fix install/rollback scripts.
-- `framework/` — services jar patch scripts (gesture, PMS).
+- `codec/` -- codec fix install/rollback scripts.
+- `framework/` -- services jar patch scripts (gesture, PMS).
 
 ## Not included, on purpose
 
 - Provider strip candidates `1447c321` and `79242359` and the
   inode-guard candidate `f525ab74`: tested, inconclusive/failed,
-  forbidden — they are NOT in the released ROM, so their source is
+  forbidden -- they are NOT in the released ROM, so their source is
   not published here as if it were final.
 - Diagnostic apps and probes (DiagCam, ImageReader builders, GBS
   probe), raw logs, donor/vendor blobs, patched jars/.so binaries,

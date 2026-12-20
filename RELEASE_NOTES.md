@@ -1,4 +1,4 @@
-# MagicOS 8 (Android 14) — Samsung Galaxy S6 Flat (`zeroflte`) [20261220]
+# MagicOS 8 (Android 14) -- Samsung Galaxy S6 Flat (`zeroflte`) [20261220]
 
 > [!IMPORTANT]
 > **Back up everything first and read the install steps below.** This
@@ -6,7 +6,7 @@
 > layout will not boot. This is a pre-release, not a final build.
 
 > [!NOTE]
-> **Provided As-Is (Pre-Release — Tested On My Phone Only):**
+> **Provided As-Is (Pre-Release -- Tested On My Phone Only):**
 > Hi! This is my first ever GSI port. I spent days on this so hopefully this is good enough,
 > but idk. I built and tested this on my own Galaxy S6 Flat and it is
 > running on my phone now. It is not perfect yet, please read the
@@ -105,7 +105,7 @@ The system is MagicOS 8.0.0.172 (Honor X40 GT, Android 14) from
 the MysticGSI build, and I adapted it to my Galaxy S6 Flat
 (zeroflte). The kernel is CometKernel 3.10.108 for Exynos 7420
 (github.com/garrett20090/Cometkernel-7420), with BakaSU. The vendor side is kang from UranusOS rom,
-adapted by me — permission from the UranusOS authors
+adapted by me -- permission from the UranusOS authors
 is still open, I am saying that honestly here, credits are not
 the same as permission. NikGapps Core is included, HMS is kept,
 and the BakaSU manager app has to be installed manually.
@@ -113,14 +113,14 @@ and the BakaSU manager app has to be installed manually.
 In the [magicos8-zeroflte branch](https://github.com/eiarf/zeroflte-android15-fixes/tree/magicos8-zeroflte)
 you can find:
 
-- `project-manifest.yaml` + `zeroflte-magicos8.xml` — manifest of
+- `project-manifest.yaml` + `zeroflte-magicos8.xml` -- manifest of
   where the pieces came from
-- `CHECKPOINT.md` — my full checkpoint/work log of the port
-- `patches/` — shim source and patch scripts I wrote, including
+- `CHECKPOINT.md` -- my full checkpoint/work log of the port
+- `patches/` -- shim source and patch scripts I wrote, including
   the camera provider shim, the video fence fix and the
   media.codec fd-leak strip that are in this exact zip
   (see `patches/README.md` for the full list)
-- `tools/` — small repack/audit/preflight scripts
+- `tools/` -- small repack/audit/preflight scripts
 
 What is not in the branch: the donor system, vendor blobs, raw
 base trees and raw logs, so the branch alone cannot rebuild the
