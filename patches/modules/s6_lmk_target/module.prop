@@ -1,0 +1,6 @@
+id=s6_lmk_target
+name=S6 LMK Target Keep
+version=1.0
+versionCode=1
+author=Valentina
+description=Re-apply lmkd minfree target 0:0,23040:100,27648:200,32256:250,55296:900,80640:950 at boot and after framework resets so lmkd never kills adj0 (camera) at low memory; kernel OOM avoided by headroom gate.

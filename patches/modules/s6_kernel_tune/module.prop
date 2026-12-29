@@ -1,0 +1,6 @@
+id=s6_kernel_tune
+name=S6 Kernel Tune (zeroflte, no-Google)
+version=v1.2
+versionCode=3
+author=OpenCode
+description=Minimal Exynos7420 tune: big max 2000MHz only; hispeed/timer_rate/read_ahead stock (1104000/1400000/20000/256); no-Google VM swappiness 100->60; reversible backup /data/local/tmp/s6_kernel_tune_before.txt

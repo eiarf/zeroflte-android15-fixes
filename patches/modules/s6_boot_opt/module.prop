@@ -1,0 +1,6 @@
+id=s6_boot_opt
+name=S6 Boot Opt
+version=1.0
+versionCode=1
+author=valentina
+description=Stub bpfloader (incompatible BPF offload on kernel 3.10) to skip 20s boot stall

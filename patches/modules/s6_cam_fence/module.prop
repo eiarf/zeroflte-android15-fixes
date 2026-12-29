@@ -1,0 +1,6 @@
+id=s6_cam_fence
+name=S6 Camera Fence + dqbuf Race Fix
+version=v1.1
+versionCode=2
+author=OpenCode
+description=Fence ABI fix (12B Fence) + dqbuf V4L2_BUF_FLAG_ERROR non-fatal (ExynosCameraNode::m_dqBuf 0x4e99c nop.w) via bind-mount of libexynoscamera3.so, libexynoscamera.so, libexynoscamera_shim.so; disable module + reboot to rollback. Log: /data/local/tmp/s6_cam_fence.log

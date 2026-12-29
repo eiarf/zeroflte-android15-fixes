@@ -1,0 +1,6 @@
+id=s6_google_off
+name=S6 Google Off (no Google)
+version=v1.0
+versionCode=1
+author=Valentina
+description=First-boot removal of all Google packages for user 0 (GMS, GSF, Play Store, sync adapters, NikGApps overlay); uninstalls user-0 packages and verifies none remain; self-disables after success; restore.sh reinstalls system packages

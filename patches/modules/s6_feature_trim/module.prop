@@ -1,0 +1,6 @@
+id=s6_feature_trim
+name=S6 Feature Trim
+version=1.0
+versionCode=1
+author=valentina
+description=Hide heartrate and consumerir feature declarations (bind-mount empty permissions)

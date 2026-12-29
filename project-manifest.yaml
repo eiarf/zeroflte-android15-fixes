@@ -11,7 +11,7 @@ device:
   name: "Samsung Galaxy S6 flat"
   codename: zeroflte
   model: SM-G920F
-  serial: "[REDACTED-serial]"  # selalu adb -s serial ini
+  serial: "[REDACTED]"  # selalu adb -s serial ini
   soc: "Exynos 7420 (Cortex-A57/A53, ARMv8.0, Mali-T760, RAM 3GB)"
   bootloader_seen: "G920IDVU4FRD1 (adb read-only 2026-12-16)"
   current_rom: "Evolution X 17 rebuild 4, Android 17, kernel 6.6.144 mainline, Enforcing"
@@ -69,3 +69,686 @@ gates_before_repartition_or_flash:
   - "rollback repartition teruji/dokumen jelas"
   - "baterai >=60%, adb key preinstalled, offline charging, pre-flash gate G1-G8"
   - "perintah eksplisit user untuk image/langkah itu"
+
+
+# === Status 2026-12-28 04:56 WIB (kamera S6) ===
+status_20261228:
+  device: "zeroflte SM-G920I serial [REDACTED] (hanya S6; S4 0ab4ecf0 tidak disentuh)"
+  state: "terpasang stable; boot_completed=1; CS=4092 SS=4347 LMKD=3096; tombstone 21 (00-20); MemAvailable 516160 kB"
+  lmk_target: "0:0,23040:100,27648:200,32256:250,55296:900,80640:950"
+  modules_hashes:
+    s6_cam_leak/service.sh: "72e580b23a2bc2deea5d64556624f5dab4da456383a76fba7f16a24a2fca8ce0"
+    s6_lmk_target/service.sh: "23a7323e803407683ca69f76dc67914a28266ca50b0fbb3c7cc2428e2e7c4474"
+    s6_usb_adb/service.sh: "2e7a6a89a300b75b571ec481eae569faef9ca8c003b221591c9912e5780958ad"
+  suite_v9: {tasks: 20, pass: 16, fail: [8, 12, 13, 19], cycles_ok: 145, cycles_total: 147, media_pass: "32 JPG + 24 MP4"}
+  suite_v10: {tasks: 20, raw_pass: 18, raw_fail: [0, 12], corrected_pass: 19, cycles_ok: 135, cycles_total: 135, retries_used: 3, media_pass: "34 JPG + 24 MP4"}
+  artifacts:
+    suite20_v10.py: "9b0d0c94ceeb2d06a394c256c3028ea45bf974d5559221998053f50f12625447"
+    analyze_video.py: "5d614a2a1b929f543ecd8279ec1a58c10534b244b4226f5f22498db8608d6899"
+    analyze_media.py: "2ebfdddee2343a658b9012661f51c514267ef421e89c6259e71613ae57989b20"
+    v10_media_reverify.json: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/v10_media_reverify.json"
+    fix-20261228-camera-fence/DESIGN.md: "d2c14b4764ae113aa14a6301142a995571f13e92389e901f4e8384ad10d535ea"
+    fix-20261228-camera-fence/shim/libexynoscamera_shim_v2.c: "6f7d30558a270297dc433bf299df35d75514880e37021ca0e2e7c819ff9ffa51"
+    fix-20261228-camera-fence/shim/libexynoscamera_shim_v2.so: "c872f7d876b5cdf20dbfd38ca9e45866024f50df1ae9b11d6e5cf08e722bad67"
+  blockers_unproven:
+    - "race HAL/driver exynos_v4l2_dqbuf error 64 -> -38 -> waitUntilDrained -110 belum fix permanen"
+    - "tombstone_20 provider SIGSEGV GWP-ASan Buffer Overflow: root cause ABI Fence 8 vs 12 terbukti statis (DESIGN.md); patch vendor + shim kandidat belum dipasang/diuji"
+    - "anomali PreferenceUtil restoreOnAwhile -> BeautyMode 1/166 launch belum ter-explained"
+    - "20/20 PASS murni tanpa retry belum tercapai (v10 raw 18/20, koreksi 19/20)"
+    - "tanpa cold-boot/power-off test; Scan Document unavailable"
+
+
+# === Status 2026-12-28 15:33 WIB (camera Fence fix terpasang, suite 20 berjalan) ===
+status_20261228_camfence:
+  device: "zeroflte SM-G920I serial [REDACTED] (hanya S6; S4 0ab4ecf0 tidak disentuh)"
+  state: "Android 14; reboot #4 15:28:17 diumumkan; modul s6_cam_fence v1.0 aktif; provider PID 3929; tombstone 46 file tidak bertambah; crash buffer kosong"
+  module_s6_cam_fence:
+    zip: "fix-20261228-camera-fence/s6_cam_fence_v1.0.zip"
+    zip_bytes: 905821
+    zip_sha256: "d781e1a55e8b3ef892396d8f366b656ab1f0aa8323615b8efb0cfb96562da479"
+    post_fs_data_sha256: "7d84291bfa9776d75a4c26f55b8c0762a8bbb99cc25ccfa00319f74b0198def6"
+    restore_sha256: "ba1b1977d391734787d1c0bfe2fe5711145e002126ef53b2a8b57a6b728d6126"
+    libexynoscamera3_patched_sha256: "ce9bc782b158f35b613f1ff85965e406cb7d2589c9d06559a4dc39ec9cde47d4"
+    libexynoscamera_patched_sha256: "31949b0879e907d1d91579708ac0659fce203999b9ef19988c903982d3ee8858"
+    libexynoscamera_shim_patched_sha256: "394ddaa13c161aceb62135cfe74d15556a4d911785582915ec6e63095370456c"
+  original_hashes:
+    libexynoscamera3_so: "9e39f6da2f1024b58930c2f921050961e5c3f05f93a5849dc7c52058137cb421"
+    libexynoscamera_so: "39b5708c835a25b0cb04f73c0339280088c6da7b59dc3c469474f431836dd901"
+    libexynoscamera_shim_so: "f231bf49b21f5d3e22838584785f63f4624f16b9a8a51db7180f17ce7fa5e566"
+  qa:
+    script_patch: "fixture_qa_report PASS"
+    qa_report_json: "fix-20261228-camera-fence/qa_report.json"
+    qa_shim_report_json: "fix-20261228-camera-fence/qa_shim_report.json PASS"
+    module_qa_report_json: "fix-20261228-camera-fence/module/qa_module_report.json PASS"
+    smoke_json: "fix-20261228-camera-fence/smoke_20261228.json cdfb93bed098a7efd084e3b7282bd6bc6b970882bc89957e89ffe5a6725e0cb4"
+    install_boot_report_json: "fix-20261228-camera-fence/install_boot_report.json"
+  smoke_post_reboot_raw: {pass: 3, total: 4, fail: ["front_photo timeout"], retry_diagnostic_separate: "front_photo PASS (not counted as raw)"}
+  suite_20_running:
+    started: "2026-12-28 15:31:14"
+    suite_dir: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_fence_20261228"
+    seed: 2026122816
+    suite_ver: "v11-fence-fix-20261228"
+    status: "STOPPED 2026-12-28 17:17 WIB by Valentina; partial verdict 13 PASS / 4 FAIL of 17 completed tasks; task 17 partial; 18-19 not run"
+    partial_verdict_md: "fix-20261228-camera-fence/suite_v11_partial_verdict_20261228.md"
+    twrp_pull_script: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/twrp_pull_logs.py"
+    reboot_incident: "~16:42:56 WIB task 13; PROVEN kernel panic GMS pread64 __arch_copy_to_user bad ptr ffff7fc0466deb60 (bit47 cleared), oops=panic; prior binder panic 01:07 same bit47; root corruption H1/H2/H3 unproven; verdict fix-20261228-camera-fence/panic_verdict_20261228_1642.md"
+  kernel_tune: "baseline/disabled; final tuning waits camera verdict"
+  blockers_unproven:
+    - "20/20 raw clean verdict pending suite completion"
+    - "race dqbuf 64 -> -38 -> -110 belum fix permanen"
+    - "realokasi SCP hijau dan Scan Document belum dianalisis"
+    - "kernel panic binder ~01:07 dan tombstone_22 fingerprint belum terjelaskan"
+    - "payload clean-install + kernel tuning final menunggu verdict kamera; jangan flash/format tanpa persetujuan eksplisit"
+
+# === Update 2026-12-28 17:35 WIB: verdict panic, kamera dulu ===
+panic_verdict_20261228:
+  file: "fix-20261228-camera-fence/panic_verdict_20261228_1642.md"
+  proven:
+    - "reboot 16:42:56 = kernel panic gle.android.gms PID 16713 CPU4 __arch_copy_to_user+0x124 via file_read_actor/SyS_pread64; bad kernel ptr ffff7fc0466deb60 vs ffffffc0466deb60 (bit47 cleared); ESR 0x96000004; panic 4462.266048; cmdline oops=panic"
+    - "panic binder lama uptime 9845.386 RenderThread PID 21953 CPU7 __arch_copy_from_user+0x118 binder_transaction; bad ptr ffff7f800eb7e128 vs ffffff800eb7e128 (bit47 cleared)"
+    - "keduanya setelah kamera depan aktif; tidak ada stack/error kamera-fimc-dqbuf di last_kmsg; race dqbuf 64/-38/-110 terpisah"
+  unproven_hypotheses:
+    - "H1 DMA/memori kamera + tekanan memori"
+    - "H2 template copy_user optimized / kernel 3.10.108 #1 19 Des 2026"
+    - "H3 transient bit fault CPU/SoC/DRAM"
+  next_priority: "KAMERA DULU (Valentina 17:25): riset fix race dqbuf 64/-38/-110, kandidat QA offline, install 1 batch + umumkan reboot; lalu Watermark + suite 20 mentah; Play Protect daftar issue terakhir belum dikerjakan"
+
+# === Update 2026-12-28 17:45 WIB: riset race kamera + kandidat K1 offline ===
+race_fix_research_20261228:
+  doc: "fix-20261228-camera-fence/race_fix_research_20261228.md"
+  proven_chain: "V4L2_BUF_FLAG_ERROR(64) frame 1-3 -> vendor HAL m_dqBuf ret=-1 (lib3 0x5296e tst #0x40, 0x5299c mov.w r7,#-1) -> MCPipe FRAME_STATE_SKIPPED -> ISP m_putBuffer ret(-38) -> drain -110 -> app onError self-kill"
+  evidence: "18/20 task v10 punya error(64) 162 baris; error juga di task PASS (sembuh 2 frame); -110 di 14/20 task termasuk PASS"
+  candidates:
+    K1: "patch libexynoscamera3.so m_dqBuf 0x4e99c 4f f0 ff 37 -> af f3 00 80 (nop.w), ret tidak dipaksa -1, log tetap; reversibel via modul KSU"
+    K2: "patch MCPipe getBuffer skip logic (butuh code cave)"
+    K3: "patch kernel FIMC-IS 3AA (butuh rebuild; parkir)"
+    K4: "mitigasi harness retry/fresh provider (bukan fix)"
+  k1_candidate_lib: "fix-20261228-camera-fence/race_candidate/libexynoscamera3.so sha256 dc9beeb8129e9d3d2044a6cd0e1da5e7e1c643e578a03a8b76de8b7ad253ef55 (base fence ce9bc782...) diff 4 byte @0x4e99c"
+  qa_report: "fix-20261228-camera-fence/race_candidate/qa_k1_report.json"
+  device_changed: false
+  next: "bungkus modul kandidat v1.1 + QA offline -> install 1 batch + umumkan reboot -> verifikasi Watermark + suite 20 raw unlocked"
+
+# === Update 2026-12-28 17:52 WIB: s6_cam_fence v1.1 (K1) installed + boot #5 verified ===
+s6_cam_fence_v1_1:
+  dir: "fix-20261228-camera-fence/module_v1.1/s6_cam_fence"
+  zip: "fix-20261228-camera-fence/s6_cam_fence_v1.1.zip"
+  zip_size: 905872
+  zip_sha256: "cd97e4ffef33c73bc268eec6b73488c6cc7ec82ff0da6a1f9d850512fb049fbf"
+  qa_report: "fix-20261228-camera-fence/qa_v11_report.json"
+  qa_status: PASS
+  libs: {"libexynoscamera3.so":"dc9beeb8129e9d3d2044a6cd0e1da5e7e1c643e578a03a8b76de8b7ad253ef55","libexynoscamera.so":"31949b0879e907d1d91579708ac0659fce203999b9ef19988c903982d3ee8858","libexynoscamera_shim.so":"394ddaa13c161aceb62135cfe74d15556a4d911785582915ec6e63095370456c"}
+  scripts: {"post-fs-data.sh":"e09be9fc05275bc6840e602258a5e26197ac55ae5e7934a8590fad7e809136a3","restore.sh":"ba1b1977d391734787d1c0bfe2fe5711145e002126ef53b2a8b57a6b728d6126"}
+  install: "17:46 push + ksud module install -> modules_update/s6_cam_fence -> reboot announced"
+  boot5: {"module_version":"v1.1","post_fs_data_log":"17:46:53 RESULT=PASS dst lib3 dc9beeb8","vendor_lib3_sha":"dc9beeb8...","mounts":3,"label":"vendor_file","provider_pid":3929,"cameraserver_pid":4174,"tombstones":46,"crash_buffer":"empty"}
+  device_locked: true
+  next: "unlock device -> Watermark repeat + other modes (corrupt first frame = FAIL) -> suite 20 raw (raw vs retry separate) -> payload clean-install -> kernel tuning final + regression -> QC incl Play Protect last"
+
+
+# === Update 2026-12-28 18:30 WIB: panic #3 + isolasi GMS + Watermark 5/5 PASS ===
+panic_incident_20261228_1810:
+  file: "fix-20261228-camera-fence/panic_incident_20261228_1810.md"
+  proven: "18:10:49 CPU7 PID16653 GoogleApiHandle __arch_copy_from_user+0x118 via binder_transaction; ffff7f800e7811c8 vs ffffff800e7811c8 bit47 cleared; x6=x0+0xd0, x2=0x44 -> bit47 hilang di tengah loop copy (awal 0x114); Modules linked in kosong; CPUMERRSR/L2MERRSR 0; Oops-BUG 96000044; oops=panic"
+  context: "kamera depan aktif 1432.867; fimc_is companion/3aa/3xp open 1434.6-1434.83; .hihonor.photos start 1436.3; test_watermark mulai 18:10:34 launch1 n=0"
+  isolation:
+    gms_frozen: "pm disable-user + force-stop; 3 siklus Watermark -> 3/3 foto PASS; tanpa panic; error64=0/-38=0/-110=18; GMS restored enabled"
+    gms_enabled: "2 siklus Watermark -> 2/2 foto PASS; tanpa panic; error64=0/-38=0/-110=34; thread GoogleApiHandle ada"
+    conclusion: "GMS bukan syarat perlu/pemicu cukup pada 5 siklus; korelasi (korban binder copy); mekanisme bit47 H1/H2/H3 tetap belum terbukti"
+  evidence:
+    last_kmsg_1811: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/last_kmsg_1811.bin"
+    iso_frozen_report: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/iso_wm_frozen2_20261228/iso_report.json"
+    iso_enabled_report: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/iso_wm_enabled_20261228/iso_report.json"
+    iso_gms_report: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/iso_gms_20261228_1815/iso_report.json"
+watermark_post_unlock_20261228:
+  cycles_passed: "5/5 (3 frozen + 2 enabled)"
+  photo_stats: "1944x2592, std ~57.8, green_frac 0.0, sharpness ~148-150, verdict PASS"
+  k1_signal: "error(64)=0, ret(-38)=0 across 5 Watermark cycles (v10 baseline: 162 error64 lines in 18/20 tasks)"
+  device: "boot #6 ~18:10:50; FBE unlocked 18:14; ce_available=true; mDreamingLockscreen=false; module v1.1 active; GMS restored; tombstone 46"
+  next: "suite 20 raw unlocked (new SUITE_DIR, raw vs retry separate, Scan Document unavailable honest) -> camera verdict -> payload clean-install -> kernel tuning final + regression -> QC incl Play Protect last"
+  mode_sweep_20261228:
+    result: "7/7 PASS: PHOTO, BEAUTY, NIGHT, VIDEO, HDR_PHOTO, PANORAMA, TIMELAPSE"
+    video_first_frame: "VIDEO 7 frames frame_std_min 52.41 first_ok; TIMELAPSE 1 frame frame_std_min 66.23 first_ok"
+    reports: ["C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/mode_sweep_v11_20261228/mode_sweep_report.json", "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/mode_timelapse_v11_20261228/report.json"]
+    device: "hidup, tombstone 46, tidak reboot"
+
+# Update 2026-12-28 18:38 WIB
+suite20_v11_running:
+  started: "2026-12-28 18:38:06"
+  suite_dir: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v11_20261228"
+  suite_ver: "v11-fence-k1-20261228"
+  seed: 2026122818
+  status: "RUNNING task 0; watcher2 PID 4636 active"
+  preflight: {mem_available_kb: 602468, lmk: "already", tomb: 46}
+
+# === Update 2026-12-28 23:05 WIB: verdict suite 20 raw v14 + payload tahap dimulai ===
+suite20_v14_raw_verdict:
+  status: "VALID - verdict kamera sah"
+  suite_ver: "v14-nowindow-k3-20261228"
+  seed: 202612282042
+  suite_dir: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v14_20261228"
+  started: "2026-12-28 20:42:10"
+  finished: "2026-12-28 22:09:58"
+  tasks_done: 20
+  tasks_pass: 20
+  tasks_fail: 0
+  cycles_ok: 105
+  cycles_total: 105
+  raw_attempt_first: {cycle_ok: 104, cycle_total: 105, coverage_ok: 20, coverage_total: 20, task_pass: 19, task_total: 20}
+  retry: "1 cycle di task index 12 (baris 13) cycle n=2 photo_front, first_error 'T0: timeout' (dt 45.05, mode BeautyMode); coverage retried 0; task dengan retry 1"
+  coverage_real_content: {"PHOTO": "3/3 PASS", "BEAUTY": "3/3 PASS", "NIGHT": "2/2 PASS", "VIDEO": "2/2 PASS", "WATERMARK": "2/2 PASS", "TIMELAPSE": "2/2 PASS", "HDR_PHOTO": "2/2 PASS", "PANORAMA": "2/2 PASS", "SCAN_DOCUMENT": "2/2 UNAVAILABLE - bukan PASS (Not found doc scan activity!)"}
+  resources: {mem_available_min_kb: 67908, mem_min_task: "task 08 PANORAMA", tz0_max_c: 74.0, battery_max_c: 33.5, cpu_avg_pct: 48.02, cpu_max_pct: 99.65, load1_max: 13.76}
+  device_after: "tanpa reboot (boot_id 1206587f-8729-4514-a98e-4edf16df4588), tombstone 46, provider akhir pid 31543 running db=0, unlocked/awake, stay_on_while_plugged_in=15, screen_off_timeout=600000"
+  artifacts:
+    report: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v14_20261228/report.md"
+    launch_json: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v14_20261228.launch.json"
+    log: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v14_20261228.log"
+    panic_addendum: "fix-20261228-camera-fence/panic_1940_task12_analysis.md (addendum 22:15)"
+  hashes:
+    suite20_v10.py: "78eb2ebbea59c10939eaa7b6976e806213ab5862a23211100b69821cc00b62ad"
+    camui.py: "6d23883c07af48feab010c17f3e2aa8b1872a2ab0839c20b36a68cb0ff3478ea"
+    analyze_video.py: "03422e762b7bb65f7f15c4adf7b94a53bd505cf8dc9b645786b50d7de7d568be"
+    analyze_media.py: "2ebfdddee2343a658b9012661f51c514267ef421e89c6259e71613ae57989b20"
+  invalid_attempts:
+    v12: "20:20:42 - TIDAK VALID: task 0 FAIL TimeoutExpired adb shell pidof cameraserver 20 s (bukan verdict kamera); dihentikan"
+    v13: "20:25:47 - TIDAK VALID: sh_timeout adb shell pidof cameraserver / pidof com.hihonor.camera / sampler SAMPLE_CMD; DeviceGuardError di thread Sampler belum propagasi; dihentikan"
+  root_cause_adb_stall: "suite detached (DETACHED_PROCESS tanpa console) -> tiap spawn adb.exe membuat conhost (0.5-5.4 s, kadang >20 s); fix creationflags=CREATE_NO_WINDOW di semua spawn adb (suite/camui/analyze_video) -> 0.11-0.20 s; abort lintas thread via GUARD[abort_reason]; sh() retry 1x read-only + abort 2 timeout beruntun; unit test guard PASS"
+
+payload_cleaninstall_20261228:
+  decision_valentina: "2026-12-28 22:58 WIB: payload 4 modul + Full-screen default"
+  dir: "fix-20261227-cleaninstall"
+  status: "TAHAP PAYLOAD SELESAI - QA offline 26/26 PASS (23:17 WIB); BELUM zip/flash/format data"
+  modules_new: ["s6_usb_adb", "s6_lmk_target", "s6_cam_leak", "s6_cam_fence (v1.1)"]
+  modules_existing: ["s6_boot_opt", "s6_feature_trim", "s6_haware_allow", "s6_identity", "s6_storage_fp", "s6_blur_off", "s6_debloat_once"]
+  module_helper: "s6_cam_fullscreen (module.prop + service.sh; patch/create /data/user/0/com.hihonor.camera/shared_prefs/preferences.xml persist_forever|full_screen_info=1, marker /data/adb/s6_cam_fullscreen.applied)"
+  fullscreen_default: "persist_forever|full_screen_info=1 (camera app shared_prefs preferences.xml, uid 10029, 0660, label privapp_data_file:s0:c512,c768) via clean-install first-boot mechanism"
+  payload_counts: "48 regular file, 17 direktori, 2 symlink, 12 modul"
+  qa_offline_20261228:
+    result: "26/26 PASS"
+    report: "fix-20261227-cleaninstall/QA_OFFLINE_20261228.md"
+    json: "fix-20261227-cleaninstall/QA_OFFLINE_20261228.json"
+    script: "fix-20261227-cleaninstall/install/qa_payload_offline.py (sha256 2bf710504f5881d52f3927e9a5c9f693a11a712a34b16ae6af1c1f94edff2ed3)"
+    inventory_snapshot: "fix-20261227-cleaninstall/install/device_module_inventory_20261228.json"
+    backup: "fix-20261227-cleaninstall/backup_before_20261228/ (ROLLBACK.md + 9 file lama + payload_files_before_20261228.txt)"
+  hashes:
+    sha256sums_txt: "6bacfbc5073f9f67616a78c2d15c2e94e31ff0778b356455a53fcc4193080c83"
+    payload_manifest_txt: "ec7d3b329b94f62880e4001ee03028604f5195363dab9c93e2d5ba3faf6f5504"
+    updater_script_fragment: "30c2ba0354204f86bf99638694a18546871183b22e1e78c064ddace0ebe77966"
+    build_updater_script: "1db1744db05271aec3558dab4b142516e6698379397b8e729f479627234c616d"
+    s6_cam_fullscreen_module_prop: "d8156490c377673fc357eff468a8c0b82dc2a0ccf9529c63f590c38025a5e6bc"
+    s6_cam_fullscreen_service_sh: "4ab1df697af37d05b41b0ea52fdbd3a472d21b39dd4c68309a07746ad0a8284f"
+    gen_manifest_sh: "f4bfbbfa2ebb3b8277e329b13fa63927bd36927e68c7047783828c9ae00ddf0f"
+    verify_clean_install_sh: "bf0c7b4da7693c45fa223a22276f5cdfdf6e6c8d070d89cc18cd37af26a8864f"
+    qa_snapshot_sh: "20318dc541ced2954eb93f0c3d4e7c8d9eab322f3c66f8fa934ff8fc86baa483"
+  rule: "JANGAN flash zip / format data tanpa izin eksplisit Valentina untuk zip/hash persis"
+
+# === Update 2026-12-29 03:20 WIB: TARGET 5 selesai (tuning v1.1 + regresi v16) + QC akhir sebagian ===
+status_20261229:
+  device: "zeroflte SM-G920I serial [REDACTED] (hanya S6; S4 0ab4ecf0 tidak disentuh)"
+  boot: "normal reboot shell 2026-12-29 01:06:40 (diumumkan); boot_id 1199da84-81c1-44ee-a362-e3f82f1c78ec; boot_completed=1; unlocked; foreground launcher"
+  state_after_qc: "battery 100%/35.9 C/Full; tz0 51 C; MemAvailable 628832 kB; 5 modul aktif; LMK target exact; tombstone 48; crash buffer kosong; Accounts 0"
+  kernel_tune_v1_1:
+    status: "AKTIF, auto-run/persist pasca reboot terbukti (log 01:07:17 start -> 01:08:06 done); minimal: hanya cap big max 2000000 MHz; nilai lain stok"
+    hashes:
+      service.sh: "12b845282bc1323a2d3c650990f37a9d92fe9f0f23207c060a3f1b133a4b15d8"
+      module.prop: "9752f40d469f1c73532bf3345aa2753414747bcbe97fa4e23eea0cf3b4492ebc"
+      restore.sh: "5a6cff84eaa680ea695933894afe5d15c8fcf5860599a9c38b0c8130b4cf09a8"
+    drift: "cpu4/scaling_max_freq kembali 2400000 setelah suite kamera (override sistem/perf); modul one-shot boot, bukan loop"
+    docs: ["fix-20261228-kernel-tune/README.md", "fix-20261228-kernel-tune/SCROLL_v11_20261229.md", "fix-20261228-kernel-tune/REGRESSION_v15_20261229.md"]
+  suite_v15_regression:
+    suite_ver: "v15-ktune-k1-20261228 (di bawah v1.0)"
+    window: "2026-12-28 23:31:56 - 2026-12-29 01:03:22"
+    verdict: "19 PASS / 1 FAIL (task 20 BEAUTY); raw 99/101 cycle, 20/20 coverage, 17/20 task; retry 2 cycle + 1 coverage"
+    fail_cause: "tombstone_23 baru: provider@2.5-service pid 8610 SIGABRT 'FORTIFY: pthread_mutex_lock called on a destroyed mutex' di ExynosCameraFrame::getFrameState() dari putBufferThread (01:02:30, stop/start cepat + iAware lowmem)"
+    action: "tuning diturunkan v1.0 -> v1.1"
+  suite_v16_final:
+    status: "VALID; 20/20 task PASS, 101/101 cycle OK, 0 fatal/error, 0 check false"
+    suite_ver: "v16-ktune-v11-20261229"
+    seed: 202612290130
+    suite_dir: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v16_ktune_v11_20261229"
+    window: "2026-12-29 01:34:21 - 03:04:18; tanpa reboot"
+    raw_attempt_first: {cycle_ok: 99, cycle_total: 101, coverage_ok: 20, coverage_total: 20, task_pass: 18, task_total: 20}
+    retry: "2 cycle retry: task 0 cycle 0 dan task 12 cycle 2 (photo_front, first_error 'T0: timeout'); 0 coverage retry; 2 task dengan retry; bukan crash"
+    coverage_real_content: {"PHOTO": "3/3 PASS", "BEAUTY": "3/3 PASS", "NIGHT": "2/2 PASS", "VIDEO": "2/2 PASS", "WATERMARK": "2/2 PASS", "TIMELAPSE": "2/2 PASS", "HDR_PHOTO": "2/2 PASS", "PANORAMA": "2/2 PASS", "SCAN_DOCUMENT": "2/2 UNAVAILABLE - bukan PASS (Not found doc scan activity!)"}
+    resources: {tombstone_before: 48, tombstone_after: 48, crash_buffer: "empty", tz0_max_c: 72.0, tz2_max_c: 50.9, battery_max_c: 36.1, mem_available_min_kb: 109416, mem_min_task: "task 17 PANORAMA", cpu_avg_pct: 48.84, cpu_max_pct: 99.87}
+    artifacts:
+      report: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v16_ktune_v11_20261229/report.md"
+      launch_json: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v16_ktune_v11_20261229.launch.json"
+      log: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/suite20_v16_ktune_v11_20261229.log"
+  scroll_v1_1:
+    time: "2026-12-29 01:17 WIB pasca reboot"
+    result: "686 frame, jank modern 9 (1.31%), legacy 194 (28.28%), p50 22/p90 32/p95 36/p99 48 ms, 11.55 s; tz0 46->57 C, batt 30.6->30.7 C, MemAvail 550908->546852 kB"
+    verdict: "CUKUP harian; tidak lebih baik dari baseline stok (690 frame, 0.29% jank, p99 34 ms, tz0 36->67 C)"
+    json: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/kernel_tune_20261228/final_v11_scroll.json"
+  qc_final:
+    doc: "audit/QC_FINAL_20261229.md"
+    panic_inventory: "last_kmsg sha ab7f6909... 0 panic/oops/fatal; pstore kosong; tidak ada system_server_crash/watchdog baru; riwayat 3 panic (01:07, 16:42:56, 18:10:49) akar H1/H2/H3 belum terbukti"
+    fingerprint_crash: "tombstone_22 28 Des 14:23:43 SIGSEGV BAuth_Control_OP/libbauthserver fp_sig_handler saat shutdown; service hidup pid 4235; tidak ada tombstone fingerprint baru; belum diperbaiki"
+    play_protect: "TERBUKTI UNCERTIFIED via UI tanpa login: Play Store membuka com.google.android.gms.gmscompliance.ui.UncertifiedDeviceActivity 'This device isn't Play Protect certified'; dialog ditutup Close -> launcher; tidak ada kredensial/data diubah; GMS 26.49.34, Play 55.1.15, GSF 14; Accounts 0"
+    play_protect_evidence: ["C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/qc_final_20261228/playstore_launch.png", "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/qc_final_20261228/playstore_launch.json"]
+    scan_document: "UNAVAILABLE 2/2 v16 ('Not found doc scan activity!')"
+    sim_ril: "gsm.sim.state kosong; gsm.network.type Unknown; gsm.version.ril-impl kosong; /dev/radio* tidak ada; init.svc.ril-daemon running; tanpa SIM; call/SMS/data belum terbukti"
+    google_login: "belum terbukti; Accounts: 0; tidak diuji sesuai aturan"
+  status_summary:
+    beres: ["s6_kernel_tune v1.1 terpasang + auto-run", "relapse kamera v16 20/20 task PASS (raw 18/20 + 2 retry T0, 0 crash, 0 tombstone baru)", "semua mode terpasang tercakup", "payload clean-install QA offline 26/26"]
+    sebagian: ["panic inventory tanpa panic baru; akar historis belum terbukti", "scroll v1.1 cukup tapi tidak lebih baik dari stok", "Play Protect terdiagnosis uncertified"]
+    gagal_atau_tidak_tersedia: ["Scan Document unavailable", "Play Protect uncertified (Play Store terblokir)", "tombstone_22 fingerprint belum diperbaiki", "cap tuning big max melonjak balik 2400000 saat kamera"]
+    belum_terbukti: ["Google login", "SIM/RIL/call/SMS/data", "fingerprint unlock", "cold-boot/power-off", "akar panic H1/H2/H3"]
+  rule: "Menunggu izin eksplisit Valentina untuk payload zip/hash persis; jangan login akun/hapus data Google; jangan sentuh S4 0ab4ecf0"
+
+# === Update 2026-12-29 12:26 WIB: VERDICT FINGERPRINT HAL (order 2026-12-29 11:24) ===
+verdict_20261229_fingerprint_hal:
+  verdict: "KOREKSI 12:45 WIB: FAILED sebagai fix crash - patch v2.0 TIDAK mencegah SIGSEGV shutdown/reboot (tombstone_24 12:33:41, BAuth_Control_OP+680 dari fp_sig_handler+640); modul sudah di-rollback + disabled di HP dan TIDAK di-ship di payload. Enrollment match fisik tetap UNPROVEN; XML enrollment bertahan pasca reboot (tidak terkait patch)."
+  shippable: "TIDAK - modul s6_fp_hal_fix v2.0 ditarik dari payload (crash shutdown masih terjadi). Catatan history di bawah adalah verdict 12:26 yang sudah dikoreksi."
+  status_1226_superseded: "PARTIAL / crash SIGTERM fixed -> TERBUKTI SALAH saat reboot 12:33 (tombstone_24)"
+  patch:
+    target: "libbauthtzcommon.so tlc_close 0x25c0-0x25dc"
+    bytes: "7 instruksi: adrp x0,0x1c000; add x0,x0,#0x48; str xzr,[x0] (fp_tci=0); adrp x0,0x1c000; add x0,x0,#0x130; str wzr,[x0] (flag tci_ready=0); nop; mcFreeWsm di 0x25e4 tetap"
+    original_sha256: "24186364cf68034492418f8247116ded9eff90e528b3c62f5779d837638fc13c"
+    patched_sha256: "bfa78dad2e3b2b5a098700788770afde8db996a99dd12fb62967b3f222ee751e"
+    size: 50568
+    module: "fix-20261229-fp-hal/module/s6_fp_hal_fix (module.prop v2.0 versionCode 2; post-fs-data.sh bind-mount + verify hash; restore.sh; backup/libbauthtzcommon.so original)"
+    build_qa: "build_report.json + qa_report.json RESULT OK 41/41 PASS (tools/build_module.py + qa_module.py)"
+  root_cause: "tombstone_22 (28 Des 14:23:43): #00 libbauthtzcommon.so BAuth_Control_OP+680 (0x8018) dipanggil #01 libbauthserver.so fp_sig_handler+640 (0x2a2bc) saat SIGTERM; BAuth_Control_OP cek flag 0x1c130 != 0 lalu masuk path TCI (fp_tci 0x1c048) padahal session sudah ditutup -> SIGSEGV. Patch zero fp_tci + flag di tlc_close sehingga handler melewati path TCI."
+  evidence_crash_fix:
+    - "boot 12:00 WIB (boot_id 25a686d5-1b8b-4122-9620-7b573fbf9e28): bind mount aktif, hash dst bfa78dad..., post-fs-data log 'bind ok verify=bfa78dad... mounts=1 label=u:object_r:vendor_file:s0'"
+    - "uji SIGTERM setelah sesi fingerprint (fp_handler_test.py 12:06:50-12:07:00): log '[fp_sigh] : 15', '[fp_sigh] set_cancel_flags and sleep 200ms', BAuth_Cancel Fail, opcode 30 func_ret_val=29, '[fp_sigh] COMPLETED'; TIDAK crash, TIDAK ada tombstone baru (tetap 48), init restart HAL (bukan crash)"
+    - "boot 12:22 WIB (boot_id b1060434-aed4-4147-b046-cec6df2403bc, reboot diumumkan): bind mount hash dst bfa78dad... = modul; HAL pid 4249 running; lshal fingerprint@2.1 + vendor.samsung...@3.0 terdaftar (2 entri); HAL deaths since last reboot: 0; tombstones tetap 48 (tombstone_23 tetap terbaru 01:02)"
+  enrollment_incident:
+    wipe_evidence: "/data/system/users/0/settings_fingerprint.xml berubah jadi 151 B '<fingerprints />' pada 2026-12-29 12:06:41 (setelah rangkaian kill/stop-start HAL manual + pembukaan FingerprintSettingsActivity); saat itu dumpsys fingerprint prints count=0, hasEnrolledFingerprintsDeprecated=false"
+    template_utuh: "/data/biometrics/fp/User_0/User_0_1tmpl.dat 222292 B (2026-12-27 11:18), /data/biometrics/info/User_0/sec_auth_id.dat 452 B, version.dat 5 B - tidak disentuh"
+    wipe_cause: "BELUM TERBUKTI (hipotesis: framework BiometricService melakukan enrollments cleanup setelah Repeated kill/restart HAL + HAL melaporkan session 'Trustlet Session is not opened. status : 0;822'); tidak ada backup XML lama; tidak ada bukti patch menyebabkan wipe"
+    restore_action: "XML framework direkonstruksi 12:20:17 (244 B): authenticatorIdInvalidation_tag + <fingerprints><fingerprint name='Fingerprint 1' groupId='0' fingerId='1' deviceId='0'/></fingerprints>; owner system:system, mode 600, label users_system_data_file:s0"
+    restore_verified: "SETELAH reboot 12:22 (boot_id b1060434...): XML tetap 244 B (mtime 12:20:17, tidak ter-wipe lagi); dumpsys fingerprint prints count=1 (accept 0/reject 0); template HAL utuh; HAL deaths 0; tombstones 48"
+    trustlet_after_reboot: "log boot 12:24: tlc_open() successed; TLC_BAUTH/bauth_FPBAuthService aktif; preEnroll opcode 7 status 0 func_ret_val 0. CATATAN OPEN: opcode 12 (cleanup) func_ret_val=53 'passed cleanup is not closed' dan BAuth_SessionClose Fail 'Session still opened' pada sesi Settings 12:24:11; apakah perilaku lama atau efek patch belum dipisahkan (tidak di-decompile lagi sesuai instruksi Muse)"
+    trustlet_err29_previous_boot: "error 29 'Open Trustlet Session is failed' pada boot 25a686d5 hanya muncul setelah kill/restart HAL manual berulang (TZ session tidak pulih tanpa reboot); setelah reboot normal sesi Trustlet terbuka sukses -> bukan kegagalan permanen; operasional: jangan kill/restart fps_hal manual"
+  unproven: ["pencocokan jari fisik Valentina (unlock/enroll) - butuh jari", "verifikasi unlock via fingerprint hardware", "apakah error 53 cleanup memengaruhi enroll/unlock nyata", "penyebab persis wipe XML 12:06:41"]
+  artifact_paths:
+    - "fix-20261229-fp-hal/module/s6_fp_hal_fix/"
+    - "fix-20261229-fp-hal/tools/build_module.py"
+    - "fix-20261229-fp-hal/tools/qa_module.py"
+    - "fix-20261229-fp-hal/build_report.json"
+    - "fix-20261229-fp-hal/qa_report.json"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/fp_handler_test.out"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/fp_final_state_1225.out"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/fp_boot_trustlet_1225.out"
+  next: "PARKIR fingerprint sebagai PARTIAL (blocker: butuh jari fisik + pertanyaan open error 53). Lanjut Play Protect shippable + rild stub/SIM/Google login; zip payload paling akhir."
+
+# === Update 2026-12-29 12:45 WIB: KOREKSI FINGERPRINT + VERDICT PLAY PROTECT / SIM-RIL / GOOGLE LOGIN ===
+verdict_20261229_fingerprint_hal_correction:
+  time: "2026-12-29 12:45 WIB"
+  final: "FAILED (fix crash) - patch v2.0 TIDAK mencegah crash saat shutdown/reboot dengan sesi Trustlet aktif"
+  evidence_new:
+    - "reboot normal 12:33:40 (boot_id b1060434 -> e222cf7a-2ffc-497a-9a90-39931c8c45f3): tombstone_24 (44326 B) muncul 12:33:41, cmdline /vendor/bin/hw/vendor.samsung.hardware...; backtrace #00 /system/vendor/lib64/libbauthtzcommon.so BAuth_Control_OP+680 (0x8018), #01 libbauthserver.so android::fp_sig_handler(int)+640; session Trustlet aktif sejak boot 12:33 (tlc_open sukses)"
+    - "tombstone count 48 -> 50 (tombstone_24 + .pb); boot berikutnya setelah rollback (12:36:40) TIDAK menghasilkan tombstone baru (tetap 50, terbaru tombstone_24 12:33)"
+  rollback:
+    time: "2026-12-29 12:36 WIB"
+    action: "sh /data/adb/modules/s6_fp_hal_fix/restore.sh -> umount + touch disable; reboot shell diumumkan 12:36:40"
+    verify_post_reboot: "boot_id 278c2906-ef49-412a-9f16-9b0e010fb7f0 (12:37:58 WIB); /system/vendor/lib64/libbauthtzcommon.so sha256 24186364cf68034492418f8247116ded9eff90e528b3c62f5779d837638fc13c (original); mount lines 0; /data/adb/modules/s6_fp_hal_fix/disable ada (0 B); HAL pid 4220 running; lshal fingerprint 2 entri; HAL deaths 0; enrollment XML tetap 244 B (mtime 12:20:17); dumpsys fingerprint count=1; tombstone tetap 50"
+  payload: "s6_fp_hal_fix TIDAK dimasukkan ke payload clean-install 2026-12-29"
+  device_final: "modul s6_fp_hal_fix disabled (disarankan hapus/tidak dipakai); lib original aktif; crash shutdown fingerprint masih open item (akar belum diperbaiki)"
+
+playprotect_20261229:
+  verdict: "UNCERTIFIED (sejati mustahil di-bake); mitigasi shippable YA (dokumentasi + helper GSF ID read-only per user)"
+  evidence_uncertified:
+    - "Play Store (am start com.android.vending/.AssetBrowserActivity) -> com.google.android.gms.gmscompliance.ui.UncertifiedDeviceActivity 'This device isn't Play Protect certified'; screenshot new_order_20261229/pp_uncertified_20261229.png; logcat channel uncertified_device; dialog ditutup back/home; Accounts 0"
+    - "GMS 26.49.34, Play 55.1.15, GSF 14; gservices.db uncertified_status=3; fingerprint build HONOR/ADT-AN00/HNADT-Q"
+  limitation: "Certification Google server-side per device/GSF ID; GSF ID dibuat per instalasi (tidak bisa di-bake/diship untuk user lain). Tidak ada patch ROM yang membuat certified sejati."
+  mitigation_shippable:
+    module: "s6_playprotect_info v1.0 (module.prop + service.sh read-only): baca GSF ID sendiri dari /data/data/com.google.android.gsf/databases/gservices.db (grep -a android_id), tulis /data/local/tmp/s6_playprotect_guide.txt + log s6_playprotect_info.log; tidak mengubah data/akun/setting Google"
+    doc: "payload data/adb/PLAY_PROTECT_README.txt (instruksi user lain registrasi GSF ID sendiri)"
+    verified_device: "dipasang 12:33; run manual log 12:33:25 rc=0; auto-run pasca reboot 12:37:51 (log gsf_dec=[GSF ID dihapus: data perangkat pribadi] gsf_hex=[GSF ID dihapus: data perangkat pribadi] rc=0); guide berisi langkah + URL https://www.google.com/android/uncertified; Accounts tetap 0"
+  user_step: "Tiap user buka /data/local/tmp/s6_playprotect_guide.txt -> registrasi GSF ID sendiri di https://www.google.com/android/uncertified -> reboot/tunggu (bisa sampai 24 jam) -> coba login"
+  unproven: ["registrasi GSF ID berhasil di perangkat ini (butuh akun Google Valentina - tidak dilakukan)", "Play Protect certified setelah registrasi", "apakah sign-in Google berhasil setelah registrasi"]
+  sources:
+    - "https://www.google.com/android/uncertified/warningauto (Google): 'Custom ROM users: To use Google apps with a custom ROM, register this device.'"
+    - "https://github.com/K3V1991/Fix-This-Device-isnt-Play-Protect-certified (langkah komunitas; status bisa masih tampil uncertified saat Play berfungsi)"
+
+google_login_20261229:
+  verdict: "UNPROVEN - form sign-in TIDAK tercapai; akar: device uncertified"
+  evidence:
+    - "ADD_ACCOUNT_SETTINGS -> ChooseAccountActivity -> tap Google -> MinuteMaidActivity -> ErrorActivity 'Something went wrong / There was a problem communicating with Google servers'; screenshot google_signin_form_20261229.png"
+    - "logcat E/Auth: [MinuteMaidFragment] Invalid initial MinuteMaid URL: https://www.google.com/android/uncertified/warning?... ; GmsCoreLoggingConsent UsageReporting.API is not available"
+    - "Accounts 0; tidak ada kredensial dimasukkan; WiFi JOGLO 2 VALIDATED, ping 8.8.8.8 OK"
+  haware_allow: "persist pasca reboot: /data/local/tmp/haware_allow.log 2026-12-29 12:22:52 svc: attempt 3 selesai rc=0; policy 10070/10080 cmd1=true cmd7=true after restricted=false; modul s6_haware_allow v2.0 utuh"
+  unproven: ["login Google nyata (butuh akun Valentina)", "apakah HAware allow cukup setelah sign-in berhasil"]
+
+sim_ril_20261229:
+  verdict: "TIDAK SIAP menerima SIM pada ROM ini - radio HAL tidak ada/terdaftar; rild adalah stub 49 B"
+  evidence:
+    - "lshal: TIDAK ada entri radio HAL (android.hardware.radio / vendor.samsung.hardware.radio)"
+    - "/vendor/bin/hw/rild = stub 49 B sha 22a9e4fe...; /vendor/bin/hw/rild.orig = ELF 15408 B sha 31e25126..."
+    - "library radio lengkap: /vendor/lib64/libsec-ril.so, libsec-ril-dsds.so, vendor.samsung.hardware.radio*.so; init.vendor.rilchip.rc menjalankan /vendor/bin/hw/rild -l ${vendor.sec.rild.libpath}; vendor.sec.rild.libpath=/vendor/lib64/libsec-ril.so; tetapi tidak ada service rc/binary radio HAL"
+    - "ro.baseband=unknown; ro.radio.noril=no; proses com.qti.phone pid 5470 + com.android.phone pid 5532 hidup; ril-daemon/ril-daemon1 pid 4232/4236 (wrapper sh)"
+    - "dumpsys telephony.registry: mServiceState OUT_OF_SERVICE/UNKNOWN, mSignalStrength=null, mDataConnectionState=-1; isub kosong; /dev/radio* tidak ada"
+  what_is_needed: "SIM fisik + rild asli + service/rc radio HAL (vendor.samsung.hardware.radio) yang TIDAK ada di ROM ini; tidak ada fix shippable di payload"
+  unproven: ["kemampuan menerima SIM / call / SMS / data"]
+
+payload_cleaninstall_20261229:
+  zip: "D:/magicos8-zeroflte-manifest/MagicOS8-zeroflte-cleaninstall-20261229.zip"
+  size_bytes: 4112980864
+  size_gib: 3.83
+  sha256: "1e33ecedbd9ed1623aa060a066575911b6b9a7146fa8581356f27359682b7094"
+  built: "2026-12-29 15:14-15:19 WIB (background, offline; rebuild dengan s6_fp_sigfix v1.0 + s6_login_fix v1.2)"
+  entries_total: 93
+  layout: "META-INF/... update-binary (sha 10164de8... ELF aarch64), updater-script (= build/updater-script sha 637435b6...), boot.img (sha = build/boot.img), cleaninstall/payload/data/... (61 file + dir), system.img TERAKHIR (DEFLATED, zip64 extra, extract_version>=45, sha = build/system.img)"
+  payload_counts: "61 regular file, 21 direktori, 15 modul (7 lama + 4 kamera/adb/LMK + helper fullscreen + playprotect_info + fp_sigfix + login_fix) + data/adb/PLAY_PROTECT_README.txt; 2 symlink ksu/bin dibuat updater-script (tidak di zip)"
+  modules: ["s6_boot_opt","s6_feature_trim","s6_haware_allow","s6_identity","s6_storage_fp","s6_blur_off","s6_debloat_once","s6_usb_adb","s6_lmk_target","s6_cam_leak","s6_cam_fence","s6_cam_fullscreen","s6_playprotect_info","s6_fp_sigfix","s6_login_fix"]
+  excluded: ["s6_fp_hal_fix (fix gagal, crash shutdown tombstone_24)", "s6_kernel_tune (di luar order)"]
+  qa_offline_payload: "31/31 PASS (QA_OFFLINE_20261229.json)"
+  qa_zip: "19/19 PASS (QA_ZIP_20261229.json): entry order, zip64, update-binary pin, updater-script = build, boot/system sha = build, 61 payload file set/hash = payload lokal, tanpa file pribadi/adb key/gservices.db/GSF ID di payload zip, PLAY_PROTECT_README + s6_playprotect_info ada, s6_fp_sigfix v1.0 (lib hash 3f24cd79...) + s6_login_fix v1.2 (dex hash c988d32e...) ada, s6_fp_hal_fix/s6_kernel_tune absen"
+  payload_hashes:
+    SHA256SUMS: "1faf68667bbd659ee6a661330fd77b3fcba8b83b204c2a985b56ce997e28f7fb"
+    PAYLOAD_MANIFEST: "647576c76463b5d64bee68abb496d9a879adf3e4b6be65a7b219776a82778df2"
+    updater_script_fragment: "ea60cff157bd1e8c51a2410f65407731156bf08b21a3ab9bba1a404789f312e7"
+    build_updater_script: "637435b66bcb398fa4068ef27298bc3b535e9d646fef08ad30abd194080788dc"
+  gsf_scrub_1251: "nilai GSF ID perangkat dihapus dari PROGRESS.md, CHECKPOINT.md, manifest, README payload, dan QA script (diganti pola regex); scan teks repo 0 sisa; payload zip bersih (verifikasi QA_ZIP)"
+  status: "SIAP, BELUM di-flash, BELUM format data; menunggu izin eksplisit Valentina untuk nama zip/hash persis"
+  build_tools: ["install/build_cleaninstall_zip_20261229.py", "install/verify_cleaninstall_zip_20261229.py"]
+
+# === Update 2026-12-29 13:22 WIB: LAPORAN LOGIN GOOGLE LANGSUNG DI HP (order 13:16) ===
+login_debug_20261229:
+  time: "2026-12-29 13:22 WIB"
+  device: "S6 zeroflte [REDACTED]; boot 12:37 (boot_id 278c2906-ef49-412a-9f16-9b0e010fb7f0), TIDAK reboot selama persiapan login; screen 1440x2560; unlocked"
+  verdict: "TER-INTERCEPT - form email/password TIDAK tercapai lewat jalur langsung di HP; device uncertified -> Google redirect ke https://www.google.com/android/uncertified/warning dan MinuteMaid menolak URL itu"
+  account_count: 0
+  gsf_registration: "BELUM dilakukan - /data/local/tmp/s6_playprotect_guide.txt mtime 12:37, s6_playprotect_info.log 3 baris terakhir 12:33/12:35/12:37 (tidak berubah sejak auto-run); tidak ada bukti registrasi GSF ID oleh Valentina"
+  current_activity:
+    topResumed: "com.hihonor.android.launcher/.unihome.UniHomeLauncher"
+    focus: "Window{7039c2a u0 com.hihonor.android.launcher/com.hihonor.android.launcher.unihome.UniHomeLauncher}"
+    state: "launcher, unlocked, Accounts 0, tombstone 50, boot_id tidak berubah"
+  path_a_settings_add_account:
+    steps:
+      - "adb -s [REDACTED] shell am start -a android.settings.ADD_ACCOUNT_SETTINGS"
+      - "layar com.android.settings/.Settings$ChooseAccountActivity; teks 'Google', 'Personal Affairs Management Centre', 'Add account'"
+      - "tap Google di koordinat (375, 434) [bounds 280,396 - 470,472]"
+    result: "com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity -> com.google.android.gms/.auth.uiflows.addaccount.ErrorActivity 'Something went wrong / There was a problem communicating with Google servers. Try again later.'; tidak ada EditText; Accounts 0"
+    evidence_log: "13:16:25 E/Auth [MinuteMaidFragment] Invalid initial MinuteMaid URL: https://www.google.com/android/uncertified/warning?source=com.android.settings&...&device_model_identifier=samsung%2Fzeroflte%2Fzeroflte&...&num_accounts=0 (nilai asid di-redact)"
+  path_b_playstore:
+    steps:
+      - "adb -s [REDACTED] shell am start -n com.android.vending/com.google.android.finsky.activities.MainActivity"
+      - "dialog izin 'Allow Google Play Store to access the list of installed apps?' -> tap ALLOW (1038, 2420) [bounds 735,2357 - 1342,2483]"
+      - "layar com.android.vending/com.google.android.gms.gmscompliance.ui.UncertifiedDeviceActivity: 'This device isn't Play Protect certified...'"
+      - "tap Close (1216, 2406) [bounds 1062,2322 - 1370,2490] -> task ditutup, kembali ke launcher"
+    result: "TIDAK ada tombol Sign in; Play Store keluar; form login tidak tercapai"
+  blocker: "Play Protect uncertified (server-side). Tanpa registrasi GSF ID di google.com/android/uncertified, GMS MinuteMaid menolak URL warning uncertified sehingga form sign-in tidak pernah dimuat."
+  what_muse_must_do_before_retry:
+    - "1) Valentina registrasi GSF ID perangkat di https://www.google.com/android/uncertified (nilai GSF ID hanya dibaca dari /data/local/tmp/s6_playprotect_guide.txt di HP; jangan dikirim ke chat/log)."
+    - "2) Tunggu propagasi (bisa sampai 24 jam; cek ulang berkala). Tidak perlu clear data GMS."
+    - "3) Setelah itu ulangi jalur A: adb shell am start -a android.settings.ADD_ACCOUNT_SETTINGS -> tap Google (375,434) -> harus muncul form email/password MinuteMaid -> baru Muse isi kredensial (OpenCode tidak boleh menerima/mengetik kredensial)."
+    - "4) Kalau masih ErrorActivity/MinuteMaid invalid URL, laporkan balik (registrasi belum propagasi/belum terdaftar)."
+  session_transfer: "TIDAK ADA cara sah memindahkan sesi login browser ke HP (account manager Android tidak bisa diimpor cookie/token dari browser; itu hack token/cookie dan dilarang). Login harus dilakukan langsung di HP setelah device lolos cek uncertified."
+  evidence_files:
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/evidence_login_prep_1317.out"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/evidence_login_ps_1318.out"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/evidence_login_ps2_1319.out"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/login_1317_after_tap_google.png"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/login_1318_playstore.png"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/login_1319_after_allow.png"
+    - "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/new_order_20261229/login_1319_after_close.png"
+  device_end_state: "com.hihonor.android.launcher/.unihome.UniHomeLauncher; Accounts 0; boot_id tetap 278c2906-ef49-412a-9f16-9b0e010fb7f0; tombstone 50; tidak ada kredensial diketik"
+
+# === Update 2026-12-29 14:10 WIB: FIX LOGIN GOOGLE (order koreksi 13:35) + FINGERPRINT SIGFIX v1.0 (order 13:09) ===
+fp_sigfix_v1_20261229:
+  verdict: "PASS - shippable, masuk payload (s6_fp_sigfix v1.0)"
+  mechanism: "bind-mount /system/vendor/lib64/libbauthserver.so patched (fp_sig_handler vaddr 0x2a0b0 -> b 0x2a54c raise SIGKILL)"
+  hashes:
+    patched_sha256: "3f24cd79c7d41e96686c0bde7f829eaf74b8de390765b0f0dd8b3998162af743"
+    original_sha256: "00b97a630349ad16b36ea5a6700fc86c548dd3ec93ad533d8a7fc0a06d0cfc62"
+  proof:
+    - "reboot nyata 13:31:33 (boot_id 9cd3bf1d-30ec-4ede-8cef-fc043103a9e7) dengan sesi Trustlet aktif: shutdown log [fp_sigh] : 15 13:31:35 tanpa SEGV; tombstone tetap 50 (tombstone_24 terakhir); HAL running, dumpsys fingerprint count=1, HAL deaths 0"
+    - "verifikasi ulang pasca reboot 14:02 (boot_id cf76440a-0566-41fe-8109-c9c2a186cbed): tombstone 50, HAL pid 4242 running, count=1, XML 244 B sha d027be1ede8f39930f59c4d6f8d5b1a01b39a6aab358a5bae33b8eca0ea4e436, template User_0_1tmpl.dat 222292 B sha 9cfd6d1f023ba9723227972f237b87e364a6167e78a2b136b3d37f28341eac37, sec_auth_id.dat 452 B sha bb5666097fc5245c12821e92978e67e7b20a9b5be75791d5e83b6ed332415126"
+    - "enrollment count=1 bertahan, tidak me-wipe"
+  unproven: ["match jari fisik Valentina", "unlock fingerprint hardware"]
+  superseded: "s6_fp_hal_fix v2.0 FAILED, rollback/disabled, tidak di-ship"
+  module_files:
+    - "fix-20261229-fp-sigfix/module/s6_fp_sigfix/{module.prop,post-fs-data.sh,service.sh,restore.sh,libbauthserver.so,backup/libbauthserver.so}"
+  evidence: ["evidence_fp_sigfix_shutdown_1336.log", "evidence_fp_sigfix_reboot2_1336.out"]
+
+login_fix_20261229:
+  verdict: "v1.2 (deferred force-stop) TERPASANG & TERUJI; form email PASS (v1.1); login sukses MASIH TERBLOCK server Google (token exchange ServerError), bukan cache gservices"
+  v1_1_result: "PASS - form email Google muncul & bertahan pasca reboot (14:04:22-14:06:51), Accounts 0"
+  blocker_20261229_1459: "setelah I agree: AddAccountOperation Fetching token from auth code with GMS network stack -> response 198 ms -> Add account completed with status=ServerError -> AddAccountTask Failed to sign in SERVER_ERROR -> MinuteMaidActivity Callback.onError(); Accounts 0; action_called_account_add terakhir 14:41:25; checkin SUCCESS 15:05:12 & 15:07:28 tetapi server tetap uncertified (GMS tulis ulang bad=4 tiap checkin); hipotesis terkuat mismatch identitas/profil (fingerprint HONOR/ADT-AN00/HNADT-Q:14 vs brand/model samsung/SM-G920I, vendor SM-S908B/essi, bootimage samsung/b0sxxx/essi); microG #3079/#1751/#3195"
+  root_cause: "cache GMS di /data/data/com.google.android.gsf/databases/gservices.db tabel main: uncertified_status=3 + minutemaid_url_override & minutemaid_glif_url_override = https://www.google.com/android/uncertified/warning?; checkin GSF menulis ulang seluruh tabel main (DELETE FROM main + INSERT) sehingga kunci kembali; HAware allow bukan blocker; blocker login akhir adalah ServerError token exchange di server Google"
+  mechanism: "modul s6_login_fix v1.2: hapus 2 key URL override, set uncertified_status=0 + market_force_checkin=0, recompute digest SHA-1 GSF; watcher 5 dtk: bila UI login/Add Account di depan -> SILENT_PATCH tanpa kill GMS + pendingKill; setelah UI login pergi 2 poll (10 dtk) -> force-stop GMS/GSF/Vending (deferred kill, killpolicy=idle_only_v2_deferred); mode idle tetap force-stop langsung; backup gservices.db asli ke $MODDIR/gservices_backup.db mode 0600; restore.sh (kill PID, hapus dex tmp, disable); tidak me-wipe data Google, tanpa registrasi GSF, tanpa kredensial"
+  module:
+    source_dir: "D:/magicos8-zeroflte-manifest/fix-20261229-login-fix/module/s6_login_fix"
+    files:
+      gservices_patch.dex: "11376 B sha c988d32e7b7f30990997bfa260b761806a05c202156f2bc5d1c76e01e65d993f"
+      module.prop: "315 B sha 2618593db75d7a08d16c333d55d3ed6da6f0c6afd2dfb5077aed40ba53c80d7d (id=s6_login_fix version=v1.2 versionCode=3)"
+      service.sh: "653 B sha 62bace9ca9623dff5867d2760c2d0f373c9da9ee4a736eb7693e09e4343ae168"
+      restore.sh: "287 B sha 14db1fa87b2fa748d9570e78cdbebcf56b459fe9b13dca1b5ba6de3b8159b10e"
+    qa_offline: "14/14 PASS (fix-20261229-login-fix/tools/qa_module.py, qa_report.json)"
+    source_java: "C:/Users/Angger/AppData/Local/Temp/opencode/camera_live_20261227/gsfpatch/GsfPatch.java"
+  proof:
+    - "reboot #4 diumumkan 14:01:02 (boot_id cf76440a-0566-41fe-8109-c9c2a186cbed): log modul 14:02:25 DETECT bad=1 UI=idle -> PATCHED del_url_keys=0 set_status0=1 force_checkin0=1 -> DIGEST updated -> DONE bad_after=0"
+    - "Add Account -> Google: 14:03:52 checkin sempat restore bad=4 saat ChooseAccount/PreAddAccount -> DETECT bad=4 UI=login -> SILENT_PATCH (no kill) -> DONE_SILENT bad_after=0"
+    - "14:04:22 (T+20 dtk) s.d. 14:06:51 (T+108 dtk): topResumed/focus com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity; UI texts 'Sign in - Google accounts', 'Sign in', 'Use your Google Account...', 'Forgot email?', 'Create account', 'NEXT'; WebView title 'Sign in - Google accounts'; EditText identifierId bounds (84,1008,1358,1204); status uncertified_status=0 market_force_checkin=0 bad=0 login_fg=true; cek 14:09:11 masih MinuteMaidActivity"
+    - "Accounts 0; tombstone 50; tidak ada ErrorActivity/uncertified warning; tidak ada kredensial diketik"
+  screenshots:
+    - "new_order_20261229/login_1404_email_form_after_boot4.png"
+    - "new_order_20261229/login_1404_persist_36s.png"
+    - "new_order_20261229/login_1404_persist_76s.png"
+    - "new_order_20261229/login_1404_persist_108s.png"
+  evidence:
+    - "new_order_20261229/evidence_loginfix_reboot4_1405.out"
+    - "new_order_20261229/evidence_login_verify_1404.out"
+    - "new_order_20261229/evidence_login_restore_investigate_1355.out"
+  session_transfer_note: "login tetap harus diketik langsung di HP oleh Valentina/Muse; OpenCode tidak menerima/mengetik kredensial"
+  cleanup: "copy DB host (gservices_copy.db, gservices_backup_1350.db, googlesettings_copy.db, gservices.db, googlesettings.db, tmpdb/) dan device tmp (/data/local/tmp/gservices_backup_1350.db, gsfpatch.dex, cur_gservices.db) dihapus; backup modul /data/adb/modules/s6_login_fix/gservices_backup.db 0600 tetap (original sha 1025dc3375e588cc3b3525464ceaeb340e5d69af9441dc565339fae5bba9c707); tidak ada nilai GSF ID/kredensial di manifest/log/chat"
+  v1_2_deploy: "15:04:32 watcher pid 30990; sha dex di HP & module dir = c988d32e7b7f30990997bfa260b761806a05c202156f2bc5d1c76e01e65d993f; module.prop v1.2/versionCode 3; log WATCH start interval_ms=5000 backup=set killpolicy=idle_only_v2_deferred"
+  v1_2_tests:
+    - "force checkin 15:05:10 saat MinuteMaid di depan -> Checkin SUCCESS 15:05:12 tetapi GMS tulis ulang uncertified (bad=4), watcher 15:05:14 DETECT bad=4 UI=login -> SILENT_PATCH (no kill)"
+    - "HOME 15:05:40 -> PENDING_KILL deferred while login UI left -> force-stop GMS -> PENDING_KILL_DONE bad_after=0 (GMS pid 23719 mati -> 31535)"
+    - "force checkin 15:07:26 saat idle -> Checkin SUCCESS 15:07:28, bad=4, watcher 15:07:31 DETECT bad=4 UI=idle -> patch + force-stop (GMS 31535 -> 32392)"
+    - "reboot diumumkan 15:08, boot_completed 15:08:5x, boot_id 3b45cf66-05c3-48c0-9104-9984462d96d1: watcher pid 6752 15:09:12-14 log killpolicy=idle_only_v2_deferred; gservices.db bersih mtime 15:07; Accounts 0; tombstone tetap 50; fingerprint dumpsys count=1"
+    - "HP reboot ke lockscreen (ConfirmLockPassword, mDreamingLockscreen=true) -> login ulang pasca-v1.2 belum dijalankan; capture baru logcat_login_v12_1512.log (PID 20260, 1800 dtk) siap; OpenCode tidak meminta/mencatat kredensial"
+  v1_2_next_candidate: "samakan identitas/profil perangkat ke profil certified (butuh keputusan + backup/rollback penuh; jangan ubah GSF ID/registrasi)"
+
+# === Update 2026-12-29 16:45 WIB: pasca-login BERES + spoof identitas BVL-N49 + uji S6 + QA 35/35 zip 20/20 ===
+post_login_20261229:
+  time: "2026-12-29 16:20-16:45 WIB"
+  device: "S6 zeroflte [REDACTED] (hanya S6; S4 0ab4ecf0 tidak disentuh)"
+  boot: "reboot diumumkan 15:53-15:54 WIB; boot_id bfe56cff-734d-4ac0-b19e-11d52c5d9c33"
+  login:
+    verdict: "BERES - login Google sukses oleh Valentina/Muse 16:20-16:30 WIB"
+    accounts: 1
+    checked_at: ["16:23:39", "16:25:36", "16:27:49", "16:40"]
+    focus: "com.hihonor.keychain/com.hihonor.keychain.ui.HwKeychainSaveActivity"
+    watcher: "s6_login_fix v1.2 hidup (pid 7200 sejak 15:54:20; killpolicy=idle_only_v2_deferred; backup=set)"
+  identity_spoof:
+    profile: "HONOR Magic6 Pro BVL-N49 / HNBVL (Android 14, MagicOS 8)"
+    fingerprint: "HONOR/BVL-N49/HNBVL:14/HONORBVL-N49/8.0.0.200C185E2R2P2:user/release-keys"
+    manufacturer: "HONOR (tetap, agar HwThemeManager aman)"
+    files: {"identity_props.sh": "74c0f35e5e38a45e7cf386f614dd2589a4c8c4627a4aae0d964519372e44d424", "s6_identity/module.prop": "920b992f69ef2d4bb4793d1479fd8637ef2ec015227e0183d555eed1b834c36f", "mount_storage.sh": "bb7d8b58b6bee8c20737478980652cdc85eef84a8b62514d22a9375986b22c67", "s6_storage_fp/module.prop": "e4859995ffc20a9c7d4b03d8e512126c8852725121f1c96b591096a466c6ca50"}
+    backup_rollback: "fix-20261229-identity-spoof/backup (hash lama terverifikasi QA)"
+  play_protect:
+    verdict: "BELUM certified (bukan sekadar cache UI)"
+    evidence: "checkin sukses 16:24:08 WIB (CheckinService_lastCheckinSuccessTime=1798536248541) tetapi server tetap menulis uncertified_status + market_force_checkin; watcher 16:24:09 DETECT bad=2 UI=idle -> 16:24:10 PATCHED del_url_keys=0 set_status0=1 force_checkin0=1 -> DONE bad_after=0; sebelum spoof bad=4, sesudah BVL-N49 bad=2; del_url_keys=0"
+    blocker: "server Google tetap menandai device uncertified; registrasi GSF ID / fresh GSF ID butuh keputusan user/Valentina, tidak dilakukan agent"
+  s6_spoof_trial:
+    request: "coba spoofnya ke s6"
+    fingerprint: "samsung/zerofltexx/zeroflte:7.0/NRD90M/G920FXXS5EQL1:user/release-keys"
+    props: "brand samsung, model SM-G920F, name zerofltexx, device zeroflte, manufacturer samsung, build.id NRD90M, display NRD90M.G920FXXS5EQL1"
+    result: "Tetap uncertified: restart GMS + checkin 16:36:09 -> Checkin Succeeded 16:36:19; watcher 16:39:54 DETECT bad=2 -> patch"
+    reverted: "ya, kembali ke HONOR BVL-N49 via identity_props.sh + mount_storage.sh; props BVL-N49/HONOR, fingerprint HONOR/BVL-N49..., Accounts tetap 1"
+    temp_scripts: ["/data/local/tmp/spoof_s6_try.sh", "/data/local/tmp/restart_gms_checkin.sh"]  # sudah dihapus setelah revert
+  qa_and_zip:
+    qa_offline_payload: "35/35 PASS (QA_OFFLINE_20261229.json/.md; 4 check spoof + backup rollback + 35 prop + fingerprint)"
+    qa_zip: "20/20 PASS (QA_ZIP_20261229.json; incl identity_spoof_in_zip)"
+    zip: "D:/magicos8-zeroflte-manifest/MagicOS8-zeroflte-cleaninstall-20261229.zip"
+    size_bytes: 4112980840
+    size_gib: 3.831
+    entries_total: 93
+    sha256: "a763a921fcb16da67ed8ad3307ed8f5b53e1e0b1363b40f1e1cda384596a724e"
+    payload_hashes: {"SHA256SUMS": "a27efc432b4c701c9baa2458cb5bbc4b054c678c4711d7b58060f6af1cb09616", "PAYLOAD_MANIFEST": "965c5ae584cd0398ba079fddb8742325e4d8346979ea6c2ca2932f73f5538237", "updater_fragment": "ea60cff157bd1e8c51a2410f65407731156bf08b21a3ab9bba1a404789f312e7", "build_updater_script": "637435b66bcb398fa4068ef27298bc3b535e9d646fef08ad30abd194080788dc"}
+    status: "BELUM di-flash / BELUM format data; menunggu izin eksplisit Valentina"
+
+# === Update 2026-12-29 2026-12-29 17:28 WIB: order Google-remove (no-Google) live + payload ===
+google_remove_20261229:
+  order: "2026-12-29 16:57/16:58 WIB (Valentina): hapus Google (GMS/GSF/Play Store + layanan terkait) dari ROM/payload; backup + rollback; kamera/touch/fingerprint tetap; akun Google boleh hilang; tuning no-Google; ukur before/after; QA offline; rebuild zip; QA zip; dokumen; JANGAN flash/format"
+  device: "S6 zeroflte [REDACTED] (S4 0ab4ecf0 tidak disentuh); boot_id bfe56cff-734d-4ac0-b19e-11d52c5d9c33; tanpa reboot"
+  removed_packages_user0:
+    - "com.google.android.gms"
+    - "com.android.vending"
+    - "com.google.android.gsf"
+    - "com.google.android.syncadapters.contacts"
+    - "com.google.android.syncadapters.calendar"
+    - "com.nikgapps.overlay.gmscore"
+  packages_still_in_system_image_untouched: 6  # read-only /system, tidak terpasang untuk user 0; system.img tidak diubah
+  google_procs: {before: 3, after: 0}
+  accounts: {before: 1, after: 0, credential_backup: "none (policy)"}
+  modules_removed_from_payload: ["s6_login_fix", "s6_playprotect_info", "data/adb/PLAY_PROTECT_README.txt"]
+  modules_added:
+    s6_google_off:
+      version: "v1.0 (versionCode 1)"
+      hashes:
+        module.prop: "6d72922d2186dbcd0c1d0e96ef5e757f18186d07792fd27977f1be52c104ce60"
+        service.sh: "27c91afbdb151a9bf624c09b53bbe38e86ef636636d1329e0f942362fabaa403"
+        restore.sh: "032a29bad8b5cd80e00489308115ec7421cb96a1340002e07dfb3cd6a6af8a5a"
+      behavior: "one-shot first boot pm uninstall --user 0 semua paket Google/NikGapps, verifikasi none, self-disable; restore.sh cmd package install-existing --user 0"
+    s6_kernel_tune:
+      version: "v1.2 (versionCode 3)"
+      hashes:
+        module.prop: "6b92e05793a835eeb745357a075aaf16016db77ae01aa608e3b4203af7da8af2"
+        service.sh: "58e4ceeebdaabc1bfcc133ddf0bbac2afa5aa1ff0d0bd2c3e1d7d5dc8ff0eed3"
+        restore.sh: "5a6cff84eaa680ea695933894afe5d15c8fcf5860599a9c38b0c8130b4cf09a8"
+      apply: "cpu big max 2000000; hispeed/timer_rate/read_ahead stok; vm.swappiness 100->60; backup /data/local/tmp/s6_kernel_tune_before.txt"
+  backup_rollback:
+    dir: "fix-20261229-google-remove"
+    readme: "fix-20261229-google-remove/README.md"
+    apk_tar: {path: "fix-20261229-google-remove/backup/google_apk_backup_20261229.tar", bytes: 518135808, sha256: "5332710b9998ddd4f81b6135a8cbdc0b1f2b0265ae338070e35f81a2ab9d36f8", content: "APK update GMS/Play saja; tanpa data akun/kredensial"}
+    state_before: "fix-20261229-google-remove/backup/state_before/"
+    payload_removed: "fix-20261229-google-remove/backup/payload_removed/"
+    restore_google: "su 0 sh /data/adb/modules/s6_google_off/restore.sh (atau cmd package install-existing --user 0 <pkg>)"
+    restore_tune: "su 0 sh /data/adb/modules/s6_kernel_tune/restore.sh"
+    device_backup: "/data/local/tmp/removed_google_modules_20261229, /data/local/tmp/s6_kernel_tune_before.txt"
+  measure:
+    before_1702: {mem_available_kb: 886384, swap_free_kb: 1396824, zram_used_bytes: 605597696, swappiness: 100, scroll_frames: 664, jank_modern: "9 (1.36%)", jank_legacy: "57 (8.58%)", p50_ms: 15, p90_ms: 22, p99_ms: 40, scroll_mem_available_kb: "885044->508484"}
+    after_google_removed_1707: {mem_available_kb: 866636, swap_free_kb: 1592044, zram_used_bytes: 406188032, swappiness: 100, scroll_frames: 687, jank_modern: "4 (0.58%)", jank_legacy: "92 (13.39%)", p50_ms: 21, p90_ms: 24, p99_ms: 38, scroll_mem_available_kb: "863740->632808"}
+    after_tune_1711: {mem_available_kb: 642832, swap_free_kb: 1567708, zram_used_bytes: 435609600, swappiness: 60, scroll_frames: 689, jank_modern: "2 (0.29%)", jank_legacy: "126 (18.29%)", p50_ms: 21, p90_ms: 25, p99_ms: 34, scroll_mem_available_kb: "662596->601388"}
+    final_verify: {mem_available_kb: 901680, mem_free_kb: 370936, swap_free_kb: 1579180, zram_used_bytes: 421265408, swappiness: 60, cpu0_max: 1500000, cpu4_max: 2000000}
+    evidence_dir: "fix-20261229-google-remove/evidence/"
+  functions_check:
+    camera: "smoke before 17:02 IMG_20261229_170318.jpg 791289 B 3264x1836 PASS; after 17:07 IMG_20261229_170826_1.jpg 794309 B 3264x1836 PASS; tombstone 50 unchanged; cameraserver 4230; provider 9823; 2 devices closed"
+    fingerprint: "settings_fingerprint.xml 244 B count=1 mtime 12:20; HAL pid 4283; s6_fp_sigfix active; s6_fp_hal_fix disabled"
+    touch: "sec_touchscreen + sec_touchkey present; Settings scroll 8x responsive"
+    identity: "model BVL-N49 brand HONOR manufacturer HONOR; fingerprint HONOR/BVL-N49/HNBVL:14/HONORBVL-N49/8.0.0.200C185E2R2P2:user/release-keys"
+    storage: "sdcardfs /storage/emulated/0 mounted"
+  payload:
+    counts: "60 regular files, 21 directories, 2 symlinks, 15 modules"
+    sha256sums: "787b4bf41c424e95e36ea3ec6ca0b7cc5a704d20c44cc64d25baa4f39abc511e"
+    payload_manifest: "7691f480c5445dad758185af0187056eaa96c898cc326def3c644235c634ea00"
+    updater_fragment: "cb605b1079eeafbd41852293e36ce7635ba9b2a5fe25d1d3f0bd8877745da51f"
+    build_updater_script: "6b69ea5f6a0b9fe1e56c5266f81d9cb40f0a16115eac0ab58c7c81965103bad5"
+    qa_offline: "41/41 PASS (QA_OFFLINE_20261229.json/.md)"
+    zip: "D:/magicos8-zeroflte-manifest/MagicOS8-zeroflte-cleaninstall-20261229.zip"
+    zip_size_bytes: 4112974378
+    zip_entries: 92
+    zip_sha256: "d888a5e36748b05af470f4ec3d49b20f903d4b95d8f23bddb7f94d7b58e272c2"
+    qa_zip: "21/21 PASS (QA_ZIP_20261229.json)"
+    flash_status: "BELUM di-flash / BELUM format data; menunggu izin eksplisit Valentina"
+
+# === Update 2026-12-29 2026-12-29 17:53 WIB: order App Market Honor + Themes/Font aktif kembali ===
+appmarket_20261229:
+  order: "2026-12-29 17:29+ WIB (Valentina): App Market bawaan Honor (sesuai donor) diinstall agar Themes dan Font aktif kembali dan terbukti nyata; jangan hidupkan Google; masukkan ke payload; QA offline; rebuild zip; QA zip; dokumen; JANGAN flash/format"
+  device: "S6 zeroflte [REDACTED] (S4 0ab4ecf0 tidak disentuh); tanpa reboot; boot_id bfe56cff-734d-4ac0-b19e-11d52c5d9c33"
+  source: "Paket bawaan donor yang sama (MagicOS 8.0.0.172 Honor X40 GT ADT-AN00) sudah ada di /system/priv-app; system.img tidak diubah"
+  packages:
+    com.hihonor.appmarket: {name: "App Market", path: "/system/priv-app/AppMarket", versionName: "16.0.25.309", user0: "installed=true stopped=false enabled=0"}
+    com.huawei.appmarket: {name: "HiSpace", path: "/system/priv-app/HiSpace", versionName: "14.0.1.300", user0: "installed=true stopped=false enabled=0"}
+    com.huawei.android.thememanager: {name: "HwThemeManager", path: "/system/priv-app/HwThemeManager", versionName: "12.0.11.510", user0: "installed=true"}
+  live_restore: "cmd package install-existing --user 0 com.hihonor.appmarket && cmd package install-existing --user 0 com.huawei.appmarket; izin storage ThemeManager ALLOW"
+  proof:
+    app_market: "Splash -> MainActivity ok COLD 1932 ms (pid 18437); dialog awal disetujui; listing nyata termuat (BIGO LIVE, Candy Crush Saga, Bear Explore, Car Racing: Mega Ramp) tanpa login paksa; tanpa FATAL/ANR"
+    themes: "PageActivity -> HwThemeManagerActivity ok COLD 1837 ms; halaman utama termuat (Text styles, Wallpapers, Customize, FEATURED THEMES, tab Featured/Categories/Top/Me); log non-fatal locale/file theme"
+    font: "FontManagerActivity 'Text styles' termuat; tab Me kartu lokal Android -> LocalFontPreviewActivity -> APPLY -> Typeface setSystemFontMap / HwTypeface update default font; catatan jujur: font sistem Android reapply (android_font_family null), font online berbayar (¥6-¥9) tidak dibeli"
+    wallpapers: "WallPaperManagerActivity daftar gratis termuat (Autumn Lantern BoughFree, Milk coffee puppyFree, dst); DOWNLOAD diarahkan ke login HUAWEI ID (com.huawei.hwid), dibatalkan (butuh login HUAWEI ID, tidak dilakukan)"
+    evidence_dir: "fix-20261229-appmarket/evidence/"
+  other_state:
+    google_user0: "kosong (tetap off); pm list packages -u masih 6 (system read-only)"
+    fingerprint: "settings_fingerprint.xml 244 B count=1; tombstone 50; HAL tetap"
+    camera: "tombstone 50; cameraserver pid 4230"
+    identity: "model BVL-N49 brand HONOR manufacturer HONOR"
+  payload_change:
+    module: "s6_debloat_once"
+    version: "v1.1 (versionCode 2)"
+    change: "PKGS 38 -> 36; com.hihonor.appmarket dan com.huawei.appmarket dihapus dari daftar uninstall (dipertahankan untuk Themes/Font); self-disable tetap"
+    hashes:
+      service.sh: {old: "41c1ff6a3a431128cb0590496ea95286b69ff04e1637edf191a96387949afb57", new: "f61391b3ed0bc27511b7d575e74e77e8ef7dba86891fb79d78c6c721ddd6b53f"}
+      module.prop: {old: "fdb1fcc2bd79857b6bbc15b8cb2ebcde757039c18d68696b70b95977be6c7e35", new: "87a7cf8c329f1d27c601117a8e821b4755ed97b5674a15c8811eb547ccbd6c39"}
+    files_added: 0
+    counts: "60 regular files, 21 directories, 2 symlinks, 15 modules (tetap)"
+    updater_script_changed: false
+  backup_rollback:
+    dir: "fix-20261229-appmarket"
+    readme: "fix-20261229-appmarket/README.md"
+    backup_payload_old: "fix-20261229-appmarket/backup/s6_debloat_once/ (service.sh + module.prop versi 1.0)"
+    rollback_payload: "salin balik 2 file lama ke payload/data/adb/modules/s6_debloat_once/ lalu gen_manifest.sh + QA + rebuild zip"
+    rollback_debloat_live: "pm uninstall --user 0 com.hihonor.appmarket; pm uninstall --user 0 com.huawei.appmarket"
+    device_update: "service.sh/module.prop v1.1 dipush ke /data/adb/modules/s6_debloat_once (disable+attempts tetap)"
+  payload:
+    counts: "60 regular files, 21 directories, 2 symlinks, 15 modules"
+    sha256sums: "6dbf7586cf22dea087ad08158bad70009699bb633bbe0a92e905663302bf5555"
+    payload_manifest: "1a3857ca275bf39c14538c54132b470ac6158dd6f56b23fe36ea78e3dbf001a7"
+    updater_fragment: "cb605b1079eeafbd41852293e36ce7635ba9b2a5fe25d1d3f0bd8877745da51f"
+    build_updater_script: "6b69ea5f6a0b9fe1e56c5266f81d9cb40f0a16115eac0ab58c7c81965103bad5"
+    qa_offline: "44/44 PASS (QA_OFFLINE_20261229.json/.md)"
+    zip: "D:/magicos8-zeroflte-manifest/MagicOS8-zeroflte-cleaninstall-20261229.zip"
+    zip_size_bytes: 4112974450
+    zip_entries: 92
+    zip_sha256: "461d7208df79f7093b7573376f2cd5f061cd763ea880f978a84ed769bfc9c18b"
+    qa_zip: "22/22 PASS (QA_ZIP_20261229.json)"
+    flash_status: "SUDAH di-flash + format data + boot 2026-12-29 18:17 WIB (lihat order_20261229_1817_cleanflash)"
+order_20261229_1817_cleanflash:
+  order_time: "2026-12-29 18:17 WIB"
+  verdict: "FLASHED + FORMAT DATA + BOOT OK; verifikasi pasca clean install selesai; fingerprint enrollment count=0 (perlu enroll ulang); wizard tetap di LanguageSelectActivity"
+  device: "S6 zeroflte serial [REDACTED]"
+  zip:
+    path: "D:/magicos8-zeroflte-manifest/MagicOS8-zeroflte-cleaninstall-20261229.zip"
+    size_bytes: 4112974450
+    entries: 92
+    sha256: "461d7208df79f7093b7573376f2cd5f061cd763ea880f978a84ed769bfc9c18b"
+    host_match: true
+    device_hash_match: true
+    qa_offline: "44/44 PASS"
+    qa_zip: "22/22 PASS"
+  backup_pre_format: "fix-20261229-cleanflash/backup/pre_format/"
+  twrp:
+    version: "3.7.0_9-2-fakeman"
+    format_data: "Formatting Data using mke2fs... Done."
+    push_seconds: 243
+    push_speed: "16.1 MB/s"
+    install_result: "script succeeded: result was [Selesai. Reboot system.]"
+    modules_installed: 15
+    zip_removed_after_flash: true
+  boot:
+    reboot_time: "2026-12-29 18:29:39 WIB"
+    boot_completed_time: "2026-12-29 18:34:56 WIB"
+    boot_id: "667248e2-6dd4-4a53-820e-2a2df9f2cbee"
+  post_flash_state:
+    device_provisioned: 0
+    user_setup_complete: 0
+    adb_enabled: 1
+    usb_config: "hisuite,mtp,mass_storage,adb,hdb"
+    ro_adb_secure: 0
+    user0_packages: 217
+    google_user0_packages: 0
+    google_u_packages: 4
+    accounts: 0
+    google_procs: 0
+    key_apps_present: ["com.hihonor.appmarket", "com.huawei.appmarket", "com.huawei.android.thememanager", "com.hihonor.camera", "com.huawei.hwid"]
+    s6_google_off: "removed 6 pkgs; OK attempt=1; disabling module"
+    s6_debloat_once: "self-disable attempt=1"
+    s6_kernel_tune: "big max 2000000; swappiness 60"
+    wizard_focus: "com.hihonor.hnstartupguide/.LanguageSelectActivity"
+  feature_evidence:
+    app_market: "launch OK COLD 4109 ms pid 14135; consent agreed; UI offline '网络未连接，请点击重试' + 安装管理 card; no FATAL/ANR; online listing not loaded (no network)"
+    themes: "HwThemeManagerActivity COLD 1722 ms; consent + storage permission granted; main page loaded (字体/壁纸/混搭, 推荐/分类/排行/我的); offline network errors only; no FATAL/ANR"
+    font: "FontManagerActivity -> 我的 -> 安卓原生已选中 -> LocalFontPreviewActivity -> 应用; log Typeface setSystemFontMap / HwTypeface update default font; no crash; only system font applied"
+    camera: "COLD 1767 ms; IMG_20261229_195307.jpg 1192734 B 3264x2448 std 23.88 sharpness 3.607 PASS; pid 19413; cameraserver 4231; tombstones only from screencap"
+    touch: "sec_touchscreen Device 3 + /dev/input/event1; injected tap changed camera mode 录像/拍照 back and forth"
+    fingerprint: "count=0, settings_fingerprint.xml absent, template User_0 gone (format data); HAL pid 4275; s6_fp_sigfix active; re-enrollment required"
+    screencap: "FAILED gralloc-mapper is missing (screencap SIGABRT tombstone_00..02); UI evidence via uiautomator dump + am start -W + logs"
+  cleanup: "temp scripts /data/local/tmp and /sdcard/ui_*.xml removed; evidence pulled"
+  evidence_dir: "fix-20261229-cleanflash/evidence/"
+  readme: "fix-20261229-cleanflash/README.md"
+  side_effects: "ThemeManager storage permission granted; camera runtime permissions granted; App Market consent agreed; fingerprint enrollment lost by format data; 1 photo saved in /sdcard/DCIM/Camera/"

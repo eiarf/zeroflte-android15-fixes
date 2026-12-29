@@ -1,0 +1,6 @@
+id=s6_blur_off
+name=S6 Blur Off
+version=1.0
+versionCode=1
+author=valentina
+description=Disable background blur and Honor AGP blur props for UI jank test

@@ -1,0 +1,5 @@
+#!/system/bin/sh
+# Kernel 3.10 cannot load Android 14 tethering BPF programs (unknown func 43).
+# Original bpfloader spins 20s then fails; mark loaded and exit clean.
+setprop bpf.progs_loaded 1
+exit 0

@@ -1,0 +1,6 @@
+id=s6_storage_fp
+name=S6 Storage Fingerprint
+version=1.2
+versionCode=3
+author=valentina
+description=Self-contained sdcardfs mount + spoofed certified BVL-N49 fingerprint at boot

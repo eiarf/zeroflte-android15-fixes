@@ -1,0 +1,6 @@
+id=s6_cam_fullscreen
+name=S6 Camera Full-screen Default
+version=v1.0
+versionCode=20261228
+author=OpenCode
+description=Clean-install default for HONOR Camera: set persist_forever|full_screen_info=1 once (before first camera launch when possible, or patch existing preferences.xml), with correct camera uid/mode/SELinux label. Marker /data/adb/s6_cam_fullscreen.applied prevents re-applying after the user changes the setting. Log: /data/local/tmp/s6_cam_fullscreen.log

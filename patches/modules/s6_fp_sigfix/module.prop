@@ -1,0 +1,6 @@
+id=s6_fp_sigfix
+name=S6 Fingerprint HAL Signal Teardown Fix
+version=v1.0
+versionCode=1
+author=OpenCode
+description=Prevent fingerprint HAL SIGSEGV tombstone on shutdown: bind-mounts patched libbauthserver.so whose fp_sig_handler exits via raise(SIGKILL) instead of calling BAuth_Control_OP on a stale TCI pointer. 1 instruction patch at vaddr 0x2a0b0. Disable module + reboot to rollback. Log: /data/local/tmp/s6_fp_sigfix.log

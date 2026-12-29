@@ -1,0 +1,6 @@
+id=s6_usb_adb
+name=S6 USB ADB persist
+version=v1
+versionCode=1
+author=Dedy
+description=Persist adb USB config, disable HDB
